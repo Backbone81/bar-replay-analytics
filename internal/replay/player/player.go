@@ -18,6 +18,19 @@ import (
 	"github.com/backbone81/bar-replay-analytics/internal/utils"
 )
 
+// rmlUiShutdownFixEngineVersion is the first engine whose spring-headless does not crash on exit (engine commit
+// fa34eeb176, "Don't exclude rmlgui update from headless"). In headless engines before it, RmlGui::Update is empty, so
+// when LuaUI shuts down, the RmlUi documents and contexts of its widgets are closed but never removed. The Lua plugin
+// is then deleted with the instancer that created their elements, and Rml::Shutdown in CGame::~CGame calls that freed
+// instancer for them: a SIGSEGV after the analytics widget has written its events file. 2025.04.11 came after the fix
+// but is still affected, and is older than this version too.
+const rmlUiShutdownFixEngineVersion = "2025.06.04"
+
+// ErrRmlUiShutdownCrash is the error of a spring-headless older than rmlUiShutdownFixEngineVersion that a SIGSEGV
+// ended without the watchdog or the caller stopping it. Run then still accepts the events file if it is complete.
+var ErrRmlUiShutdownCrash = errors.New("spring-headless crashed, as engines before " + rmlUiShutdownFixEngineVersion +
+	" do on exit")
+
 // Player plays one replay at a time: Prepare makes sure its assets are there, Run plays it back. A Player is not safe
 // for concurrent use, as Run keeps the write dir of the running playback; use one Player per goroutine.
 type Player struct {
@@ -61,7 +74,9 @@ func (p *Player) Prepare(ctx context.Context, replayInfo *utils.ReplayInfo) erro
 }
 
 // Run plays the replay replayInfo describes back and copies the events file the analytics widget wrote next to the
-// replay. The engine's output goes to <replay name>.log next to the replay. Canceling ctx stops the engine.
+// replay. The engine's output goes to <replay name>.log next to the replay. Canceling ctx stops the engine. An engine
+// error makes the playback fail, except for the known crash on exit (ErrRmlUiShutdownCrash) after a complete events
+// file.
 func (p *Player) Run(ctx context.Context, replayInfo *utils.ReplayInfo) error {
 	logger := p.config.Logger.With(
 		"file-path", p.shortReplayPath(replayInfo.FilePath),
@@ -89,8 +104,14 @@ func (p *Player) Run(ctx context.Context, replayInfo *utils.ReplayInfo) error {
 	if err := p.prepareWriteDir(); err != nil {
 		return fmt.Errorf("preparing write dir: %w", err)
 	}
-	if err := p.runSpringHeadless(ctx, replayInfo.EngineVersion, replayInfo.FilePath); err != nil {
-		return fmt.Errorf("running spring-headless: %w", err)
+	// An engine that crashed on exit had already finished the replay: the events file decides whether it counts.
+	springHeadlessErr := p.runSpringHeadless(ctx, replayInfo.EngineVersion, replayInfo.FilePath)
+	if springHeadlessErr != nil {
+		springHeadlessErr = fmt.Errorf("running spring-headless: %w", springHeadlessErr)
+		if !errors.Is(springHeadlessErr, ErrRmlUiShutdownCrash) {
+			return springHeadlessErr
+		}
+		logger.Warn("Checking the events file of a known engine crash on exit", "err", springHeadlessErr)
 	}
 
 	// The widget can only write under LuaUI/ of the write dir, which is removed, so the events file is copied out. An
@@ -99,7 +120,7 @@ func (p *Player) Run(ctx context.Context, replayInfo *utils.ReplayInfo) error {
 	eventsFileName := filepath.Base(eventsFilePath)
 	writtenEventsFilePath := filepath.Join(utils.AnalyticsWidgetEventsDir(p.writeDir), eventsFileName)
 	if err := events.ValidateEventsFile(writtenEventsFilePath); err != nil {
-		return fmt.Errorf("checking the events file: %w", err)
+		return errors.Join(springHeadlessErr, fmt.Errorf("checking the events file: %w", err))
 	}
 	return utils.CopyFile(writtenEventsFilePath, eventsFilePath)
 }
@@ -242,12 +263,23 @@ func (p *Player) runSpringHeadless(ctx context.Context, engineVersion string, fi
 	command.Stderr = output
 
 	if err := command.Run(); err != nil {
-		return errors.Join(
-			fmt.Errorf("running the replay (see %s): %w", utils.DemoLogFilePath(filePath), err),
-			context.Cause(ctx),
-		)
+		runErr := fmt.Errorf("running the replay (see %s): %w", utils.DemoLogFilePath(filePath), err)
+		// Without a cause, neither the watchdog nor the caller stopped the engine.
+		if context.Cause(ctx) == nil && isRmlUiShutdownCrash(engineVersion, err) {
+			return fmt.Errorf("%w: %w", ErrRmlUiShutdownCrash, runErr)
+		}
+		return errors.Join(runErr, context.Cause(ctx))
 	}
 	return nil
+}
+
+// isRmlUiShutdownCrash returns whether err, the error of running the spring-headless of engineVersion, is the crash on
+// exit of the engines before rmlUiShutdownFixEngineVersion.
+func isRmlUiShutdownCrash(engineVersion string, err error) bool {
+	// Engine versions are YYYY.MM.NN, so they compare as strings.
+	return utils.ValidateEngineVersion(engineVersion) == nil &&
+		engineVersion < rmlUiShutdownFixEngineVersion &&
+		exitedBySegfault(err)
 }
 
 func (p *Player) shortReplayPath(filePath string) string {

@@ -202,6 +202,79 @@ var _ = Describe("Player", func() {
 			Entry("of an older format version", eventsFileContent(widget.FormatVersion-1, events.EndReasonGameOver)),
 		)
 
+		DescribeTable("copies a complete events file after the crash on exit of an engine before 2025.06.04",
+			func(ctx SpecContext, engineVersion string) {
+				skipOnWindows()
+				dataDir := newDataDirWithAssets()
+				addFakeEngine(dataDir, engineVersion)
+				player := newPlayer(dataDir)
+				replayInfo := newPreparedReplayOnEngine(ctx, player, dataDir, engineVersion)
+				writeSpringHeadlessBehaviour(replayInfo.FilePath, springHeadlessBehaviour{
+					EventsFile: currentEventsFileContent(),
+					Segfault:   true,
+				})
+
+				Expect(player.Run(ctx, replayInfo)).To(Succeed())
+				Expect(readFile(utils.DemoEventsFilePath(replayInfo.FilePath))).To(Equal(currentEventsFileContent()))
+			},
+			Entry("2025.04.04", "2025.04.04"),
+			Entry("2025.04.11, released after the fix", "2025.04.11"),
+			Entry("2025.06.03, the last before the fix", "2025.06.03"),
+		)
+
+		It("fails with the crash and the events file after the crash of an engine before 2025.06.04 that did not "+
+			"finish the replay", func(ctx SpecContext) {
+			skipOnWindows()
+			dataDir := newDataDirWithAssets()
+			addFakeEngine(dataDir, "2025.04.04")
+			player := newPlayer(dataDir)
+			replayInfo := newPreparedReplayOnEngine(ctx, player, dataDir, "2025.04.04")
+			writeSpringHeadlessBehaviour(replayInfo.FilePath, springHeadlessBehaviour{
+				EventsFile: eventsFileContent(widget.FormatVersion, ""),
+				Segfault:   true,
+			})
+
+			err := player.Run(ctx, replayInfo)
+			Expect(err).To(MatchError(replayplayer.ErrRmlUiShutdownCrash))
+			Expect(err).To(MatchError(ContainSubstring("checking the events file")))
+			Expect(utils.DemoEventsFilePath(replayInfo.FilePath)).NotTo(BeAnExistingFile())
+		})
+
+		It("fails on a crash of an engine from 2025.06.04 on, even with a complete events file",
+			func(ctx SpecContext) {
+				skipOnWindows()
+				dataDir := newDataDirWithAssets()
+				addFakeEngine(dataDir, "2025.06.04")
+				player := newPlayer(dataDir)
+				replayInfo := newPreparedReplayOnEngine(ctx, player, dataDir, "2025.06.04")
+				writeSpringHeadlessBehaviour(replayInfo.FilePath, springHeadlessBehaviour{
+					EventsFile: currentEventsFileContent(),
+					Segfault:   true,
+				})
+
+				err := player.Run(ctx, replayInfo)
+				Expect(err).To(HaveOccurred())
+				Expect(err).NotTo(MatchError(replayplayer.ErrRmlUiShutdownCrash))
+				Expect(utils.DemoEventsFilePath(replayInfo.FilePath)).NotTo(BeAnExistingFile())
+			})
+
+		It("fails on an error exit of an engine before 2025.06.04, even with a complete events file",
+			func(ctx SpecContext) {
+				dataDir := newDataDirWithAssets()
+				addFakeEngine(dataDir, "2025.04.04")
+				player := newPlayer(dataDir)
+				replayInfo := newPreparedReplayOnEngine(ctx, player, dataDir, "2025.04.04")
+				writeSpringHeadlessBehaviour(replayInfo.FilePath, springHeadlessBehaviour{
+					EventsFile: currentEventsFileContent(),
+					ExitCode:   1,
+				})
+
+				err := player.Run(ctx, replayInfo)
+				Expect(err).To(HaveOccurred())
+				Expect(err).NotTo(MatchError(replayplayer.ErrRmlUiShutdownCrash))
+				Expect(utils.DemoEventsFilePath(replayInfo.FilePath)).NotTo(BeAnExistingFile())
+			})
+
 		It("fails without the engine", func(ctx SpecContext) {
 			dataDir := newDataDirWithAssets()
 			player := newPlayer(dataDir)

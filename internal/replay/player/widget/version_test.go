@@ -16,7 +16,7 @@ import (
 // expectedLuaFilesHash is the hash of the template's .lua files (see luaFilesHash) when the widget was last checked.
 // When the widget changes, the test fails: decide whether the events it writes changed (then increase FORMAT_VERSION
 // in the widget), then set expectedLuaFilesHash to the hash the test prints.
-const expectedLuaFilesHash = "946152d79c86e90f4d23574e5f970fb24d1c72cb5750b5dc0b601bfab02fde4d"
+const expectedLuaFilesHash = "a08875d22022cdf9628c8653b964f78aa05f69f1478829b4f31c299b50027fc9"
 
 var _ = Describe("FormatVersion", func() {
 	It("was reconsidered when the widget changed", func() {

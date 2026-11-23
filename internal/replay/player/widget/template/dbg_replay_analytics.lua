@@ -62,6 +62,7 @@ local spDiffTimers = Spring.DiffTimers
 local spEcho = Spring.Echo
 local spGetAIInfo = Spring.GetAIInfo
 local spGetFactoryCommandCount = Spring.GetFactoryCommandCount
+local spGetFactoryCommands = Spring.GetFactoryCommands
 local spGetGaiaTeamID = Spring.GetGaiaTeamID
 local spGetGameFrame = Spring.GetGameFrame
 local spGetGameSpeed = Spring.GetGameSpeed
@@ -79,6 +80,15 @@ local spGetUnitMetalExtraction = Spring.GetUnitMetalExtraction
 local spGetUnitPosition = Spring.GetUnitPosition
 local spIsReplay = Spring.IsReplay
 local spSendCommands = Spring.SendCommands
+
+-- Returns the number of commands in a factory's build queue. Spring.GetFactoryCommandCount exists since engine
+-- 2025.06.01; older engines return the count from Spring.GetFactoryCommands(unitID, 0), deprecated since then.
+local function getFactoryCommandCount(unitID)
+	if spGetFactoryCommandCount then
+		return spGetFactoryCommandCount(unitID)
+	end
+	return spGetFactoryCommands(unitID, 0)
+end
 
 local mathAbs = math.abs
 local mathFloor = math.floor
@@ -177,7 +187,7 @@ local function writePendingCommands(beforeFrame)
 		count = count + 1
 		local fields = pending.fields
 		if pending.isFactory then
-			fields.commandCount = spGetFactoryCommandCount(fields.unitID) or 0
+			fields.commandCount = getFactoryCommandCount(fields.unitID) or 0
 		else
 			fields.commandCount = spGetUnitCommandCount(fields.unitID) or 0
 		end
@@ -441,7 +451,7 @@ end
 -- gives the orders for the units it builds.
 local function getQueueCount(unitID, isFactory)
 	if isFactory then
-		return spGetFactoryCommandCount(unitID) or 0
+		return getFactoryCommandCount(unitID) or 0
 	end
 	return spGetUnitCommandCount(unitID) or 0
 end
@@ -661,8 +671,10 @@ function widget:TeamDied(teamID)
 	writeEvent("teamDied", { teamID = teamID })
 end
 
+-- BAR before test-28576 (commit a86b3bfd13) calls it without winningAllyTeams: the event is then {} (no
+-- winningAllyTeams), not [].
 function widget:GameOver(winningAllyTeams)
 	writePendingCommands()
-	writeEvent("gameOver", { winningAllyTeams = winningAllyTeams })
+	writeEvent("gameOver", jsonObject({ winningAllyTeams = winningAllyTeams }))
 	quit("gameover")
 end

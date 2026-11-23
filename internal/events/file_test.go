@@ -38,6 +38,13 @@ var _ = Describe("File", func() {
 			Expect(file.Events).To(BeEmpty())
 		})
 
+		It("reads a game over without winners, as the widget writes it for BAR before test-28576", func() {
+			file, err := events.Read(strings.NewReader(document(gameOverEnd, `{"frame":1800,"gameOver":{}}`)))
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(file.Events).To(HaveExactElements(events.Event{Frame: 1800, GameOver: &events.GameOver{}}))
+		})
+
 		It("rejects a file that is not valid JSON", func() {
 			Expect(events.Read(strings.NewReader(`{"events":[`))).Error().To(HaveOccurred())
 		})

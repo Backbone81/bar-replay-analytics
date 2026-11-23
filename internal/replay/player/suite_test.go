@@ -99,6 +99,9 @@ type springHeadlessBehaviour struct {
 
 	// HeartbeatInterval is the time between its heartbeat lines.
 	HeartbeatInterval time.Duration `json:"heartbeatInterval"`
+
+	// Segfault makes it end by a SIGSEGV instead of ExitCode, after it wrote the events file (not on Windows).
+	Segfault bool `json:"segfault"`
 }
 
 // springHeadlessCall is what the fake spring-headless was called with.
@@ -220,6 +223,9 @@ func fakeSpringHeadless() (int, error) {
 	if behaviour.WaitUntilStopped {
 		time.Sleep(10 * time.Second)
 		return 0, errors.New("not stopped within 10 s")
+	}
+	if behaviour.Segfault {
+		return 0, segfault()
 	}
 	return behaviour.ExitCode, nil
 }
@@ -423,8 +429,6 @@ func newDataDirWithAssets() string {
 
 // addFakeEngine adds the engine engineVersion to dataDir with the test binary as its spring-headless and
 // pr-downloader.
-//
-//nolint:unparam
 func addFakeEngine(dataDir string, engineVersion string) {
 	Expect(os.MkdirAll(utils.EngineVersionDir(dataDir, engineVersion), 0o750)).To(Succeed())
 	copyTestBinary(utils.SpringHeadlessFilePath(dataDir, engineVersion))
@@ -651,6 +655,22 @@ func newPreparedReplay(
 	return replayInfo
 }
 
+// newPreparedReplayOnEngine writes a test replay of the engine engineVersion as game.sdfz into the demos/ of dataDir,
+// prepares it with player and returns its ReplayInfo. The engine must be in dataDir before player is created.
+func newPreparedReplayOnEngine(
+	ctx context.Context,
+	player *replayplayer.Player,
+	dataDir string,
+	engineVersion string,
+) *utils.ReplayInfo {
+	filePath := demosFile(dataDir, "game.sdfz")
+	writeReplay(filePath, engineVersion, testSetupScript(testMapName, testGameType), 16, testGameTime)
+	replayInfo, err := utils.ReadReplayInfo(filePath)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(player.Prepare(ctx, replayInfo)).To(Succeed())
+	return replayInfo
+}
+
 // runPlayerInBackground runs player on replayInfo in a goroutine and returns the channel its error arrives on.
 func runPlayerInBackground(
 	ctx context.Context,
@@ -792,4 +812,11 @@ func writeDirWidgetFiles() []string {
 		return nil
 	})).To(Succeed())
 	return result
+}
+
+// skipOnWindows skips a test of a segfault: Windows has no signals.
+func skipOnWindows() {
+	if runtime.GOOS == "windows" {
+		Skip("Windows has no SIGSEGV")
+	}
 }

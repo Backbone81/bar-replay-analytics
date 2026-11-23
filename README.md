@@ -95,6 +95,10 @@ Good to know:
   `--force` plays them all again. Each report records its own `formatVersion` and the `eventsFormatVersion` it was
   made from; `replay report` likewise skips a replay whose report has the current versions of both.
 - **Games that crashed or did not end** (length 0:00 in the lobby) are skipped: their replay can run for hours.
+- **Replays on engines before 2025.06.04 play back too,** although their headless engine crashes on exit (on Linux a
+  SIGSEGV in its RmlUi shutdown, fixed in engine commit `fa34eeb176`). `replay play` logs a warning and keeps the
+  events file if the replay was played to its end; any other engine error still fails the playback. On Windows such
+  a crash still fails it.
 - **Downloaded replays go to `demos/leaderboard/`**, so they don't crowd the replay list in the BAR lobby. Running
   `download-top` again fetches only what is new; `--dry-run` logs the missing games of the players of the active
   season's leaderboard without downloading them. `--game-type` is `duel`, `small-team`, `large-team` or `ffa`;
