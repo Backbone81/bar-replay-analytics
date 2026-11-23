@@ -8,7 +8,7 @@
 //	{"frame":0,"unitFinished":{...}},
 //	...
 //	],"game":{...},"sides":[...],"teams":[...],"teamStats":{"<teamID>":[...]},"unitDefs":{"<unitDefID>":{...}},
-//	"end":{"frame":48227,"reason":"gameover"}}
+//	"weaponDefs":{"<weaponDefID>":{...}},"end":{"frame":48227,"reason":"gameover"}}
 //
 // Each event has its game frame (GameSpeed per second) and one key, its name, that holds its fields. Events are named
 // after the call-in they come from in lower camel case (unitCreated is widget:UnitCreated), fields after the call-in's
@@ -16,8 +16,8 @@
 // Unknown event types and fields are ignored, so a newer widget's file can still be read.
 //
 // Every event comes from a call-in; the widget samples nothing. What does not change during the game, or what the
-// engine records itself, is written once after the events: Game, Sides, Teams, TeamStats (every 15 s) and the UnitDefs
-// the events and teams refer to.
+// engine records itself, is written once after the events: Game, Sides, Teams, TeamStats (every 15 s), the UnitDefs
+// the events and teams refer to, and the WeaponDefs the events and unit defs refer to.
 //
 // FormatVersion is the widget's FORMAT_VERSION: it increases whenever what the widget writes changes, so an events file
 // of a lower version than the embedded widget's is outdated.

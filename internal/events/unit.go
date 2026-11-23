@@ -70,6 +70,10 @@ type UnitDestroyed struct {
 	// Is nil without an attacker.
 	AttackerTeam *int `json:"attackerTeam,omitempty"`
 
+	// MetalExtraction is the metal per second a metal extractor extracted when it died: its spot's metal, shared with
+	// overlapping extractors (Spring.GetUnitMetalExtraction). 0 for other units, and for an extractor turned off.
+	MetalExtraction float64 `json:"metalExtraction,omitempty"`
+
 	// WeaponDefID is the weapon def of the weapon that killed it, or negative: one of the engine's environmental damage
 	// types (Game.envDamageTypes), e.g. a self-destruct.
 	WeaponDefID int `json:"weaponDefID"` //nolint:tagliatelle // the engine's name

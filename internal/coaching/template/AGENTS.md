@@ -70,10 +70,10 @@ BAR saves every game as a `.sdfz` file in `demos/` of the data directory. Comman
 4. **Get the report.** `replay report <replay>...` writes `<replay name>_report.json` next to the replay: the game
    aggregated for coaching (see "What the report holds"). Like `replay play`, it skips replays whose report is
    current. Start every analysis from the report.
-5. **Dig deeper if needed.** The events file holds every unit's creation, completion, death (with position and killer)
-   and command. Query it for what the report does not show, e.g. how long factories stood idle, or where within a
-   cell of the map grid units died. The file is several megabytes: never read it whole, query it with a short script
-   (or `jq`) that prints only the aggregated result.
+5. **Dig deeper if needed.** The events file holds every unit's creation, completion, death (with position and the
+   engine's attacker, see "Know the limits of the data") and command. Query it for what the report does not show, e.g.
+   how long factories stood idle, or where within a cell of the map grid units died. The file is several megabytes:
+   never read it whole, query it with a short script (or `jq`) that prints only the aggregated result.
 
 ## What the report holds
 
@@ -85,9 +85,12 @@ Per player, all names as the BAR UI shows them (use these names with the player,
 - **Metal extractors** held at the end of each interval, tech 1 and tech 2 apart.
 - **Builders:** per interval, how many commanders and tech 1 and tech 2 constructors were alive and idle. Per builder,
   its idle time and longer idle stretches with game times, and what it built.
-- **Combat:** units killed and lost, with their metal, in total and per interval, also by the player's unit types:
-  what each type killed and lost, and the enemy types that killed it most.
-- **Loss locations:** where the player lost units and buildings, by the cells of `mapGrid` (columns A, B, ... left to
+- **Combat:** units killed and lost, in total and per interval, also by the player's unit types: what each type killed
+  and lost, and the enemy types that killed it most. Each count comes with the metal and energy spent on the units, and
+  their `production`: the metal and energy per second the finished ones could make, the economy their player lost
+  with them (see "Reading the JSON").
+- **Loss locations:** where the player lost units and buildings (with metal, energy and production, as in combat), by
+  the cells of `mapGrid` (columns A, B, ... left to
   right, rows 1, 2, ... top to bottom as on the minimap, cells of at most 2048 elmos), and how much of it buildings
   (static defences, long-range weapons) killed. One interval for the first 10 minutes, then the 5-minute intervals.
   `mapGrid` also tells each player's start cell.
@@ -110,14 +113,33 @@ Reading the JSON:
   interval, `idle: 1.5` as much idle time as one and a half builders idle the whole interval. `idleFraction` of a
   builder is a fraction from 0 to 1.
 - `perSecond` amounts are metal or energy per second; `wasted` is what the engine calls excess.
+- `production` of killed and lost units is per second and potential, not what the units made when they died: wind
+  turbines at the map's average wind (as BAR's UI shows it), energy converters at their full capacity, metal
+  extractors at what their spot gave. `production.metal` includes what converters make; `production.energyUse` is the
+  energy those converters used: losing converters costs metal income but frees that energy. Compare it with the
+  player's income in `economy` before and after the losses.
 - The events file is one object: `events` (each with its game `frame`, 30 per second, and one key naming the event,
-  like `unitDestroyed`), then `game`, `sides`, `teams`, `teamStats` and `unitDefs` (by `unitDefID`; with
-  `translatedHumanName`, the name the BAR UI shows, and costs). Events use the engine's names for their fields.
+  like `unitDestroyed`), then `game` (with the map's wind and tide), `sides`, `teams`, `teamStats`, `unitDefs` (by
+  `unitDefID`; with `translatedHumanName`, the name the BAR UI shows, costs, and `deathExplosion`, the weapon a unit
+  explodes with) and `weaponDefs` (by `weaponDefID`). Events use the engine's names for their fields.
 
 Know the limits of the data:
 
 - **Judge fights by metal killed against metal lost**, not by counts: ten cheap units for one expensive one can be a
   good trade.
+- **Judge raids on the economy by production, not by metal.** Economy buildings are cheap in metal but carry the
+  economy: an energy converter costs 1 metal, a wind turbine 40. A raid that kills little metal can still cut the
+  victim's income for the rest of the game. Weigh `production` killed against the metal of the raiders lost, and check
+  the victim's income after the raid.
+- **Chain reactions count as kills.** Units die in the explosion of a unit that died next to them, often in chains
+  through a wind farm or a field of converters. The report credits such a unit to whoever killed the first unit of the
+  chain, if the exploding unit was the victim's own or an ally's; an enemy unit's explosion (e.g. a commander's) is
+  credited to that enemy unit. The events file does not: there `attackerTeam` is what the engine reports, which is the
+  exploding unit, or nothing once it is gone. Use the report for kills and losses, or apply the same rule when you
+  query the events file.
+- A unit hit by a projectile whose shooter had already died, e.g. a bomb of a bomber shot down before it hit, is killed
+  by no one, and so is a chain reaction it starts: the data has no owner for the projectile. Expect raids by bombers
+  that were shot down to show fewer kills than they caused.
 - Losses include every death: own fire, self-destruction, abandoned unfinished buildings. Units reclaimed by their own
   side are not lost. Units removed because their player resigned or left count as neither killed nor lost. An enemy
   unit reclaimed while unfinished counts as killed without metal: how far it was built is not known.

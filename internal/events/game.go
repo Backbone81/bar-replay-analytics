@@ -20,4 +20,27 @@ type Game struct {
 	// MaxUnits is the maximum number of units. A command's target ID (e.g. UnitCommand.CmdParams of a reclaim) of at
 	// least MaxUnits is a feature: featureID + MaxUnits.
 	MaxUnits int `json:"maxUnits"`
+
+	// WindMin is the map's minimum wind strength.
+	WindMin float64 `json:"windMin"`
+
+	// WindMax is the map's maximum wind strength.
+	WindMax float64 `json:"windMax"`
+
+	// AverageWind is the map's average wind strength as BAR's UI shows it: getAverageWind of the game's
+	// common/wind_functions.lua, from a Monte Carlo simulation of the engine's wind between WindMin and WindMax.
+	// Is 0 if the game has no such function (BAR before 2025-11-22), see Game.AverageWindOrFallback.
+	AverageWind float64 `json:"averageWind,omitempty"`
+
+	// Tidal is the map's tidal strength: the energy per second of a tidal generator with UnitDef.TidalGenerator 1.
+	Tidal float64 `json:"tidal"`
+}
+
+// AverageWindOrFallback returns AverageWind, or if it is 0 the fallback of BAR's getAverageWind for wind ranges it has
+// no simulated average of: the larger of WindMin and 3/4 of WindMax.
+func (g Game) AverageWindOrFallback() float64 {
+	if g.AverageWind > 0 {
+		return g.AverageWind
+	}
+	return max(g.WindMin, g.WindMax*0.75) //nolint:mnd // BAR's formula
 }

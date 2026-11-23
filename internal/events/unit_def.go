@@ -41,13 +41,45 @@ type UnitDef struct {
 	// EnergyMake is the energy the unit makes per second.
 	EnergyMake float64 `json:"energyMake"`
 
-	// WindGenerator is the maximum energy of a wind generator, 0 for other units.
+	// MetalMake is the metal the unit makes per second, e.g. a commander's. Energy converters make metal through a BAR
+	// gadget instead, see CustomParams.
+	MetalMake float64 `json:"metalMake"`
+
+	// MetalUpkeep is the metal the unit uses per second while it is on. A negative upkeep is income: the engine adds it
+	// while the unit is on (CUnit::SlowUpdate in rts/Sim/Units/Unit.cpp).
+	MetalUpkeep float64 `json:"metalUpkeep"`
+
+	// EnergyUpkeep is the energy the unit uses per second while it is on, like MetalUpkeep. BAR's solar collectors make
+	// their energy with a negative upkeep, not with EnergyMake.
+	EnergyUpkeep float64 `json:"energyUpkeep"`
+
+	// WindGenerator is the maximum energy of a wind generator, 0 for other units. It makes the current wind strength
+	// per second, at most this (CUnit::UpdateWind in rts/Sim/Units/Unit.cpp).
 	WindGenerator float64 `json:"windGenerator"`
+
+	// TidalGenerator is the energy a tidal generator makes per second at tidal strength 1 (Game.Tidal), 0 for other
+	// units.
+	TidalGenerator float64 `json:"tidalGenerator"`
 
 	// MaxWeaponRange is the range of the unit's longest-range weapon in elmos, 0 without weapons.
 	MaxWeaponRange float64 `json:"maxWeaponRange"`
 
+	// Radius is the radius of the unit's model in elmos.
+	Radius float64 `json:"radius"`
+
+	// DeathExplosion is the weapon def of the explosion the unit makes when it dies, a key of File.WeaponDefs. The
+	// engine fires it as the unit dies, with the dying unit as its attacker (CUnit::ForcedKillUnit in
+	// rts/Sim/Units/Unit.cpp).
+	// Is nil if the unit does not explode.
+	DeathExplosion *int `json:"deathExplosion,omitempty"`
+
+	// SelfDExplosion is the weapon def of the explosion the unit makes when it self-destructs, like DeathExplosion.
+	// Is nil if the unit does not explode.
+	SelfDExplosion *int `json:"selfDExplosion,omitempty"`
+
 	// CustomParams provides BAR's customParams the analysis needs, as strings as Lua sees them: "techlevel",
-	// "unitgroup" (e.g. "builder" or "aa") and "iscommander". A param the unit def does not set is missing.
+	// "unitgroup" (e.g. "builder" or "aa"), "iscommander", and of an energy converter "energyconv_capacity" (the energy
+	// it converts per second) and "energyconv_efficiency" (the metal it makes per energy). A param the unit def does not
+	// set is missing.
 	CustomParams map[string]string `json:"customParams"`
 }

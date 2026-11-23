@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "eventsFormatVersion": 1,
   "metadata": {
     "engineVersion": "2026.07.04",
@@ -254,22 +254,46 @@
         "total": {
           "killed": {
             "count": 1,
-            "metal": 50
+            "metal": 50,
+            "energy": 0,
+            "production": {
+              "metal": 0,
+              "energy": 0,
+              "energyUse": 0
+            }
           },
           "lost": {
             "count": 1,
-            "metal": 50
+            "metal": 50,
+            "energy": 0,
+            "production": {
+              "metal": 0,
+              "energy": 0,
+              "energyUse": 0
+            }
           },
           "unitTypes": [
             {
               "name": "Cortex Commander",
               "killed": {
                 "count": 1,
-                "metal": 50
+                "metal": 50,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "lost": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "killedBy": []
             },
@@ -277,11 +301,23 @@
               "name": "Metal Extractor",
               "killed": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "lost": {
                 "count": 1,
-                "metal": 50
+                "metal": 50,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "killedBy": []
             }
@@ -291,11 +327,23 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [],
             "time": "0:00-0:15"
@@ -303,11 +351,23 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [],
             "time": "0:15-0:30"
@@ -315,22 +375,46 @@
           {
             "killed": {
               "count": 1,
-              "metal": 50
+              "metal": 50,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [
               {
                 "name": "Cortex Commander",
                 "killed": {
                   "count": 1,
-                  "metal": 50
+                  "metal": 50,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "lost": {
                   "count": 0,
-                  "metal": 0
+                  "metal": 0,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "killedBy": []
               }
@@ -340,22 +424,46 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 1,
-              "metal": 50
+              "metal": 50,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [
               {
                 "name": "Metal Extractor",
                 "killed": {
                   "count": 0,
-                  "metal": 0
+                  "metal": 0,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "lost": {
                   "count": 1,
-                  "metal": 50
+                  "metal": 50,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "killedBy": []
               }
@@ -380,15 +488,33 @@
               "cell": "A1",
               "units": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "buildings": {
                 "count": 1,
-                "metal": 50
+                "metal": 50,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "killedByBuildings": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               }
             }
           ]
@@ -694,22 +820,46 @@
         "total": {
           "killed": {
             "count": 0,
-            "metal": 0
+            "metal": 0,
+            "energy": 0,
+            "production": {
+              "metal": 0,
+              "energy": 0,
+              "energyUse": 0
+            }
           },
           "lost": {
             "count": 1,
-            "metal": 50
+            "metal": 50,
+            "energy": 0,
+            "production": {
+              "metal": 0,
+              "energy": 0,
+              "energyUse": 0
+            }
           },
           "unitTypes": [
             {
               "name": "Metal Extractor",
               "killed": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "lost": {
                 "count": 1,
-                "metal": 50
+                "metal": 50,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "killedBy": [
                 "Cortex Commander"
@@ -721,11 +871,23 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [],
             "time": "0:00-0:15"
@@ -733,11 +895,23 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [],
             "time": "0:15-0:30"
@@ -745,22 +919,46 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 1,
-              "metal": 50
+              "metal": 50,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [
               {
                 "name": "Metal Extractor",
                 "killed": {
                   "count": 0,
-                  "metal": 0
+                  "metal": 0,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "lost": {
                   "count": 1,
-                  "metal": 50
+                  "metal": 50,
+                  "energy": 0,
+                  "production": {
+                    "metal": 0,
+                    "energy": 0,
+                    "energyUse": 0
+                  }
                 },
                 "killedBy": [
                   "Cortex Commander"
@@ -772,11 +970,23 @@
           {
             "killed": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "lost": {
               "count": 0,
-              "metal": 0
+              "metal": 0,
+              "energy": 0,
+              "production": {
+                "metal": 0,
+                "energy": 0,
+                "energyUse": 0
+              }
             },
             "unitTypes": [],
             "time": "0:45-1:00"
@@ -795,15 +1005,33 @@
               "cell": "A1",
               "units": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "buildings": {
                 "count": 1,
-                "metal": 50
+                "metal": 50,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               },
               "killedByBuildings": {
                 "count": 0,
-                "metal": 0
+                "metal": 0,
+                "energy": 0,
+                "production": {
+                  "metal": 0,
+                  "energy": 0,
+                  "energyUse": 0
+                }
               }
             }
           ]

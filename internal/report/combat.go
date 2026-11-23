@@ -20,7 +20,12 @@ const killedByLength = 3
 // rts/Sim/Units/Unit.cpp), so a finished one counts its whole metal cost, an unfinished one 0.
 //
 // A unit is killed by a player when one of the player's units killed it and it was not the player's or an ally's
-// (Gaia's counts), in the same ways, reclaiming included.
+// (Gaia's counts), in the same ways, reclaiming included. A unit killed by the death explosion of a unit of its own
+// player or an ally, also in a chain reaction, is killed by whoever killed the unit which exploded (see
+// deathExplosionCredits): a bomber which hits one wind turbine of a wind farm kills the farm. A unit hit by a
+// projectile whose owner died before it hit (e.g. a bomb of a bomber shot down) has no attacker and is killed by no
+// one: BAR's widget handler does not pass the projectile to widgets (widgetHandler:UnitDamaged), and the report does
+// not guess the owner.
 //
 // Units of a player who died (events.TeamDied: resigned, left or wiped out) count neither way from then on: BAR
 // removes them.
@@ -82,6 +87,28 @@ type DeadUnits struct {
 	// Metal is the metal spent on them, rounded to whole metal: each unit's metal cost times its build progress (for a
 	// reclaimed unit see Combat).
 	Metal float64 `json:"metal"`
+
+	// Energy is the energy spent on them, rounded to whole energy, like Metal.
+	Energy float64 `json:"energy"`
+
+	// Production is what the finished ones among them could produce: the economy their player lost with them.
+	Production Production `json:"production"`
+}
+
+// Production is the potential production of units per second, rounded to a tenth: what they make at full load, not
+// what they made when they died. An energy converter converts its whole capacity, a wind turbine makes the map's
+// average wind (events.Game.AverageWindOrFallback) up to its maximum, a tidal generator the map's tidal strength, a
+// metal extractor what it extracted when it died (its spot's metal).
+type Production struct {
+	// Metal is the metal per second: what the units make (e.g. a commander), extract and convert from energy.
+	Metal float64 `json:"metal"`
+
+	// Energy is the energy per second the units make, from wind and tide too.
+	Energy float64 `json:"energy"`
+
+	// EnergyUse is the energy per second the energy converters among the units convert into Metal: losing them loses
+	// metal, but frees this energy.
+	EnergyUse float64 `json:"energyUse"`
 }
 
 // casualty is a unit which died, as a kill or a loss of a player.
@@ -94,6 +121,12 @@ type casualty struct {
 
 	// metal is the metal spent on the unit.
 	metal float64
+
+	// energy is the energy spent on the unit.
+	energy float64
+
+	// production is the unit's potential production, zero if it was not finished.
+	production Production
 
 	// name is the UI name of the player's unit type: of the unit lost, or of the unit which killed.
 	name string
@@ -131,17 +164,25 @@ type combatTracker struct {
 	// finished provides the unit IDs of the units alive and finished. Unit IDs are reused once a unit died, so each
 	// UnitCreated takes its ID out.
 	finished map[int]bool
+
+	// explosions credits the units killed by death explosions.
+	explosions *deathExplosionCredits
+
+	// game provides the game, for the wind and tide of the map.
+	game events.Game
 }
 
 // newCombatHistories prepares the combat history of each player, by player ID, from the units which died in the
 // events. A player's units are allied with those of the players in its team (Player.TeamID).
 func newCombatHistories(eventsFile *events.File, players []Player) []combatHistory {
 	tracker := combatTracker{
-		players:   players,
-		unitDefs:  eventsFile.UnitDefs,
-		histories: make([]combatHistory, len(players)),
-		died:      make(map[int]int),
-		finished:  make(map[int]bool),
+		players:    players,
+		unitDefs:   eventsFile.UnitDefs,
+		histories:  make([]combatHistory, len(players)),
+		died:       make(map[int]int),
+		finished:   make(map[int]bool),
+		game:       eventsFile.Game,
+		explosions: newDeathExplosionCredits(eventsFile),
 	}
 	for _, event := range eventsFile.Events {
 		switch {
@@ -154,7 +195,7 @@ func newCombatHistories(eventsFile *events.File, players []Player) []combatHisto
 				tracker.died[event.TeamDied.TeamID] = event.Frame
 			}
 		case event.UnitDestroyed != nil:
-			destroyed := event.UnitDestroyed
+			destroyed := tracker.explosions.credit(event.Frame, event.UnitDestroyed)
 			tracker.addDeath(event.Frame, destroyed)
 		}
 	}
@@ -173,7 +214,14 @@ func (t *combatTracker) addDeath(frame int, destroyed *events.UnitDestroyed) {
 	if destroyed.WeaponDefID == events.EnvDamageReclaimed && t.finished[destroyed.UnitID] {
 		buildProgress = 1
 	}
-	metal := unitDef.MetalCost * buildProgress
+	worth := casualty{
+		frame:  frame,
+		metal:  unitDef.MetalCost * buildProgress,
+		energy: unitDef.EnergyCost * buildProgress,
+	}
+	if buildProgress >= 1 {
+		worth.production = potentialProduction(unitDef, destroyed, t.game)
+	}
 	attacker := -1
 	if destroyed.AttackerTeam != nil && t.isPlayer(*destroyed.AttackerTeam) {
 		attacker = *destroyed.AttackerTeam
@@ -182,7 +230,8 @@ func (t *combatTracker) addDeath(frame int, destroyed *events.UnitDestroyed) {
 		attacker >= 0 &&
 		t.players[attacker].TeamID == t.players[destroyed.UnitTeam].TeamID
 	if attacker >= 0 && !isAllied {
-		kill := casualty{frame: frame, isKill: true, metal: metal}
+		kill := worth
+		kill.isKill = true
 		if destroyed.AttackerDefID != nil {
 			kill.name = t.unitDefs[*destroyed.AttackerDefID].TranslatedHumanName
 		}
@@ -191,21 +240,19 @@ func (t *combatTracker) addDeath(frame int, destroyed *events.UnitDestroyed) {
 	if !t.isPlayer(destroyed.UnitTeam) || isRefunded(destroyed, unitDef, isAllied) {
 		return
 	}
-	t.histories[destroyed.UnitTeam] = append(t.histories[destroyed.UnitTeam], t.loss(frame, destroyed, metal, isAllied))
+	t.histories[destroyed.UnitTeam] = append(t.histories[destroyed.UnitTeam], t.loss(destroyed, worth, isAllied))
 }
 
-// loss returns the casualty of the destroyed unit, which died at frame with metal spent on it, as a loss of its player.
-// isAllied is true if its own player or an ally killed it: such an attacker is no killer to learn from.
-func (t *combatTracker) loss(frame int, destroyed *events.UnitDestroyed, metal float64, isAllied bool) casualty {
+// loss returns the casualty of the destroyed unit, worth what it is worth (its frame, metal, energy and production), as
+// a loss of its player. isAllied is true if its own player or an ally killed it: such an attacker is no killer to learn
+// from.
+func (t *combatTracker) loss(destroyed *events.UnitDestroyed, worth casualty, isAllied bool) casualty {
 	unitDef := t.unitDefs[destroyed.UnitDefID]
-	loss := casualty{
-		frame:      frame,
-		metal:      metal,
-		name:       unitDef.TranslatedHumanName,
-		isBuilding: isBuilding(unitDef),
-		x:          destroyed.X,
-		z:          destroyed.Z,
-	}
+	loss := worth
+	loss.name = unitDef.TranslatedHumanName
+	loss.isBuilding = isBuilding(unitDef)
+	loss.x = destroyed.X
+	loss.z = destroyed.Z
 	if destroyed.AttackerDefID != nil && !isAllied {
 		attackerDef := t.unitDefs[*destroyed.AttackerDefID]
 		loss.killer = attackerDef.TranslatedHumanName
@@ -277,7 +324,7 @@ func newCasualties(casualties combatHistory) Casualties {
 		if c.isKill {
 			dead = &result.Killed
 		}
-		dead.add(c.metal)
+		dead.add(c)
 		if c.name == "" {
 			continue
 		}
@@ -290,17 +337,17 @@ func newCasualties(casualties combatHistory) Casualties {
 			tallies[c.name] = tally
 		}
 		if c.isKill {
-			tally.casualties.Killed.add(c.metal)
+			tally.casualties.Killed.add(c)
 			continue
 		}
-		tally.casualties.Lost.add(c.metal)
+		tally.casualties.Lost.add(c)
 		if c.killer != "" {
 			killer, ok := tally.killers[c.killer]
 			if !ok {
 				killer = &DeadUnits{}
 				tally.killers[c.killer] = killer
 			}
-			killer.add(c.metal)
+			killer.add(c)
 		}
 	}
 	result.Killed = result.Killed.rounded()
@@ -340,14 +387,27 @@ func topKillers(killers map[string]*DeadUnits) []string {
 	return names[:min(len(names), killedByLength)]
 }
 
-// add adds a unit with metal.
-func (d *DeadUnits) add(metal float64) {
+// add adds the unit of the casualty c.
+func (d *DeadUnits) add(c casualty) {
 	d.Count++
-	d.Metal += metal
+	d.Metal += c.metal
+	d.Energy += c.energy
+	d.Production.Metal += c.production.Metal
+	d.Production.Energy += c.production.Energy
+	d.Production.EnergyUse += c.production.EnergyUse
 }
 
-// rounded returns d with the metal rounded to whole metal.
+// rounded returns d with the metal and energy rounded to whole metal and energy, the production to a tenth.
 func (d DeadUnits) rounded() DeadUnits {
 	d.Metal = math.Round(d.Metal)
+	d.Energy = math.Round(d.Energy)
+	d.Production.Metal = roundToTenth(d.Production.Metal)
+	d.Production.Energy = roundToTenth(d.Production.Energy)
+	d.Production.EnergyUse = roundToTenth(d.Production.EnergyUse)
 	return d
+}
+
+// roundToTenth returns value rounded to a tenth.
+func roundToTenth(value float64) float64 {
+	return math.Round(value*10) / 10 //nolint:mnd // a tenth
 }

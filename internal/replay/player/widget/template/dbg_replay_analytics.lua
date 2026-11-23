@@ -18,12 +18,13 @@ end
 -- Writes events/<replay name>_events.json in its own folder (user widgets may write only under LuaUI/Config/ and
 -- LuaUI/Widgets/), one JSON object:
 --   {"formatVersion":...,"events":[...],"game":{...},"sides":[...],"teams":[...],"teamStats":{"<teamID>":[...]},
---    "unitDefs":{"<unitDefID>":{...}},"end":{"frame":...,"reason":...}}
+--    "unitDefs":{"<unitDefID>":{...}},"weaponDefs":{"<weaponDefID>":{...}},"end":{"frame":...,"reason":...}}
 -- Each event is {"frame":...,"<event name>":{...}} on a line of its own, named, like its fields, after the call-in or
 -- Spring function it comes from. Events come from call-ins only, nothing is sampled. Everything after "events" is
 -- written once at the end: teamStats is Spring.GetTeamStatsHistory (every 15 s), unitDefs only those the events
--- refer to. "end" is written whenever logging stops; its reason is "gameover" only if the game ended. A file without
--- it is incomplete: the engine crashed or was stopped. "formatVersion" is FORMAT_VERSION.
+-- refer to, weaponDefs only those the events and unit defs refer to. "end" is written whenever logging stops; its
+-- reason is "gameover" only if the game ended. A file without it is incomplete: the engine crashed or was stopped.
+-- "formatVersion" is FORMAT_VERSION.
 --
 -- To play at full speed it switches to full view, raises the speed limit (the start position phase otherwise plays
 -- in real time), skips to the end once the game runs, and quits the engine at game over, when the replay stalls or
@@ -51,7 +52,7 @@ local HEARTBEAT_SECONDS = 60
 -- The version of the events file's format, written as "formatVersion". Increase it whenever the events this widget
 -- writes change (an event, field or value added, removed or computed differently), so that bar-replay-analytics
 -- plays replays with older events files again. Its tests hold a hash of this file to remind of it.
-local FORMAT_VERSION = 1
+local FORMAT_VERSION = 2
 
 --------------------------------------------------------------------------------
 -- Engine API and state
@@ -74,6 +75,7 @@ local spGetTimer = Spring.GetTimer
 local spGetUnitCommandCount = Spring.GetUnitCommandCount
 local spGetUnitHealth = Spring.GetUnitHealth
 local spGetUnitIsBeingBuilt = Spring.GetUnitIsBeingBuilt
+local spGetUnitMetalExtraction = Spring.GetUnitMetalExtraction
 local spGetUnitPosition = Spring.GetUnitPosition
 local spIsReplay = Spring.IsReplay
 local spSendCommands = Spring.SendCommands
@@ -89,11 +91,13 @@ local EVENTS_FILE_NAME = (Game.demoPlayName or "replay") .. "_events.json"
 -- Unit def lookups, filled in Initialize.
 local isFactoryDef = {}
 local isBuilderDef = {} -- mobile builders: commanders and constructors; nano turrets are not followed
+local isExtractorDef = {} -- metal extractors
 
 local eventsFile -- nil while not logging
 local isFirstEvent = true
 local teamIDs = {} -- set of every team but Gaia
 local referencedUnitDefIDs = {} -- set of the unit defs the events refer to, written once at the end
+local referencedWeaponDefIDs = {} -- set of the weapon defs the events and unit defs refer to, written once at the end
 local pendingCommands = {} -- the "unitCommand" events not written yet, oldest first, see writePendingCommands
 
 local lastFrame = -1
@@ -202,9 +206,44 @@ local function referenceUnitDef(unitDefID)
 	return unitDefID
 end
 
+-- Notes that the events or a unit def refer to a weapon def, so it is written at the end. Returns the weaponDefID; a
+-- negative one (an environmental damage type, Game.envDamageTypes) is no weapon def.
+local function referenceWeaponDef(weaponDefID)
+	if weaponDefID and WeaponDefs[weaponDefID] then
+		referencedWeaponDefIDs[weaponDefID] = true
+	end
+	return weaponDefID
+end
+
+-- Returns the ID of the weapon def named weaponDefName, nil for nil: UnitDefs give a unit's death explosion by name.
+local function getWeaponDefID(weaponDefName)
+	local weaponDef = weaponDefName and WeaponDefNames[weaponDefName]
+	return weaponDef and weaponDef.id
+end
+
 --------------------------------------------------------------------------------
 -- Once per game: game, sides, teams and unit defs
 --------------------------------------------------------------------------------
+
+-- BAR's average wind of the map as its UI shows it (common/wind_functions.lua, from a Monte Carlo simulation of the
+-- engine's wind between Game.windMin and Game.windMax), nil if the game has no such function: BAR before commit
+-- ef5c848160 (2025-11-22) had it elsewhere.
+local WIND_FUNCTIONS_FILE = "common/wind_functions.lua"
+
+local function getAverageWind()
+	if not VFS.FileExists(WIND_FUNCTIONS_FILE) then
+		return nil
+	end
+	local isLoaded, windFunctions = pcall(VFS.Include, WIND_FUNCTIONS_FILE)
+	if not isLoaded or type(windFunctions) ~= "table" or type(windFunctions.getAverageWind) ~= "function" then
+		return nil
+	end
+	local isComputed, averageWind = pcall(windFunctions.getAverageWind)
+	if not isComputed or type(averageWind) ~= "number" then
+		return nil
+	end
+	return averageWind
+end
 
 local function getGame()
 	return {
@@ -214,6 +253,10 @@ local function getGame()
 		gameName = Game.gameName,
 		gameVersion = Game.gameVersion,
 		maxUnits = Game.maxUnits,
+		windMin = Game.windMin,
+		windMax = Game.windMax,
+		averageWind = getAverageWind(),
+		tidal = Game.tidal,
 	}
 end
 
@@ -256,7 +299,9 @@ local function getTeams()
 	return teams
 end
 
--- The unit defs the events refer to, keyed by unitDefID, with the fields of UnitDefs the analysis needs.
+-- The unit defs the events refer to, keyed by unitDefID, with the fields of UnitDefs the analysis needs. Notes the
+-- weapon defs of their death explosions (deathExplosion, selfDExplosion: when it self-destructs), so call it before
+-- getWeaponDefs.
 local function getUnitDefs()
 	local unitDefs = jsonObject({})
 	for unitDefID in pairs(referencedUnitDefIDs) do
@@ -276,16 +321,40 @@ local function getUnitDefs()
 			canResurrect = unitDef.canResurrect,
 			extractsMetal = unitDef.extractsMetal,
 			energyMake = unitDef.energyMake,
+			metalMake = unitDef.metalMake,
+			metalUpkeep = unitDef.metalUpkeep,
+			energyUpkeep = unitDef.energyUpkeep,
 			windGenerator = unitDef.windGenerator,
+			tidalGenerator = unitDef.tidalGenerator,
 			maxWeaponRange = unitDef.maxWeaponRange,
+			radius = unitDef.radius,
+			deathExplosion = referenceWeaponDef(getWeaponDefID(unitDef.deathExplosion)),
+			selfDExplosion = referenceWeaponDef(getWeaponDefID(unitDef.selfDExplosion)),
 			customParams = jsonObject({
 				techlevel = customParams.techlevel,
 				unitgroup = customParams.unitgroup,
 				iscommander = customParams.iscommander,
+				energyconv_capacity = customParams.energyconv_capacity,
+				energyconv_efficiency = customParams.energyconv_efficiency,
 			}),
 		}
 	end
 	return unitDefs
+end
+
+-- The weapon defs the events and unit defs refer to, keyed by weaponDefID, with the fields of WeaponDefs the analysis
+-- needs. damageAreaOfEffect is the radius: the engine halves the areaOfEffect of the weapon def file.
+local function getWeaponDefs()
+	local weaponDefs = jsonObject({})
+	for weaponDefID in pairs(referencedWeaponDefIDs) do
+		local weaponDef = WeaponDefs[weaponDefID]
+		weaponDefs[tostring(weaponDefID)] = {
+			name = weaponDef.name,
+			damageAreaOfEffect = weaponDef.damageAreaOfEffect,
+			explosionSpeed = weaponDef.explosionSpeed,
+		}
+	end
+	return weaponDefs
 end
 
 -- Every team's statistics history by teamID, as Spring.GetTeamStatsHistory returns it: an entry every 15 s with the
@@ -299,7 +368,8 @@ local function getTeamStats()
 	return teamStats
 end
 
--- Closes the events array and writes what is written once. The teams come first: they refer to unit defs.
+-- Closes the events array and writes what is written once. The teams come first: they refer to unit defs, which refer
+-- to weapon defs.
 local function closeEventsFile(reason)
 	if not eventsFile then
 		return
@@ -317,6 +387,8 @@ local function closeEventsFile(reason)
 		encodeJson(getTeamStats()),
 		',"unitDefs":',
 		encodeJson(getUnitDefs()),
+		',"weaponDefs":',
+		encodeJson(getWeaponDefs()),
 		',"end":',
 		encodeJson({ frame = spGetGameFrame(), reason = reason }),
 		"}\n"
@@ -345,6 +417,9 @@ local function classifyUnitDefs()
 			isFactoryDef[unitDefID] = true
 		elseif unitDef.isBuilder and unitDef.canMove then
 			isBuilderDef[unitDefID] = true
+		end
+		if unitDef.extractsMetal > 0 then
+			isExtractorDef[unitDefID] = true
 		end
 	end
 end
@@ -507,21 +582,23 @@ function widget:UnitFinished(unitID, unitDefID, unitTeam)
 	logIdleIfNoOrders(unitID, unitDefID, unitTeam)
 end
 
+-- A unit's metal extraction is still set here: the engine resets it when it deletes the unit (CExtractorBuilding).
 function widget:UnitDestroyed(unitID, unitDefID, unitTeam, attackerID, attackerDefID, attackerTeam, weaponDefID)
 	local _, _, _, _, buildProgress = spGetUnitHealth(unitID)
-	writeEvent(
-		"unitDestroyed",
-		addUnitPosition({
-			unitID = unitID,
-			unitDefID = referenceUnitDef(unitDefID),
-			unitTeam = unitTeam,
-			buildProgress = buildProgress,
-			attackerID = attackerID,
-			attackerDefID = referenceUnitDef(attackerDefID),
-			attackerTeam = attackerTeam,
-			weaponDefID = weaponDefID,
-		}, unitID)
-	)
+	local fields = addUnitPosition({
+		unitID = unitID,
+		unitDefID = referenceUnitDef(unitDefID),
+		unitTeam = unitTeam,
+		buildProgress = buildProgress,
+		attackerID = attackerID,
+		attackerDefID = referenceUnitDef(attackerDefID),
+		attackerTeam = attackerTeam,
+		weaponDefID = referenceWeaponDef(weaponDefID),
+	}, unitID)
+	if isExtractorDef[unitDefID] then
+		fields.metalExtraction = spGetUnitMetalExtraction(unitID)
+	end
+	writeEvent("unitDestroyed", fields)
 end
 
 function widget:UnitGiven(unitID, unitDefID, newTeam, oldTeam)

@@ -34,6 +34,10 @@ type File struct {
 	// UnitDefs provides the unit defs the events and teams refer to, by unitDefID.
 	UnitDefs map[int]UnitDef `json:"unitDefs"`
 
+	// WeaponDefs provides the weapon defs the events and unit defs refer to, by weaponDefID: the weapons that killed
+	// units (UnitDestroyed.WeaponDefID) and the death explosions (UnitDef.DeathExplosion and SelfDExplosion).
+	WeaponDefs map[int]WeaponDef `json:"weaponDefs"`
+
 	// End provides when and why the widget stopped logging.
 	// Is nil in an incomplete file, which Read rejects.
 	End *End `json:"end"`

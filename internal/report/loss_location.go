@@ -53,12 +53,12 @@ func newLossLocations(casualties combatHistory, grid MapGrid, spans []frameSpan)
 				cells[name] = cell
 			}
 			if c.isBuilding {
-				cell.Buildings.add(c.metal)
+				cell.Buildings.add(c)
 			} else {
-				cell.Units.add(c.metal)
+				cell.Units.add(c)
 			}
 			if c.killerIsBuilding {
-				cell.KilledByBuildings.add(c.metal)
+				cell.KilledByBuildings.add(c)
 			}
 		}
 		interval := LossLocationInterval{Time: span.interval(), Cells: make([]CellLosses, 0, len(cells))}

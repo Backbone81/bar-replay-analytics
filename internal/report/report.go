@@ -16,7 +16,7 @@ import (
 // FormatVersion is the version of the report's format. Increase it whenever the report of the same replay and events
 // file changes (a field or value added, removed or computed differently), so that an outdated report can be told
 // apart. The golden test (testdata/report.json) fails on every such change to remind of it.
-const FormatVersion = 1
+const FormatVersion = 2
 
 // Report is the prepared analytics of a replay.
 type Report struct {
