@@ -1,3 +1,0 @@
-description: |
-  The BAR data dir is now also found in `~/.local/share/BeyondAllReason` (`$XDG_DATA_HOME/BeyondAllReason`), where the
-  AUR package `beyondallreason` (Arch Linux, CachyOS) installs BAR, so `--bar-data-dir` is no longer needed there.

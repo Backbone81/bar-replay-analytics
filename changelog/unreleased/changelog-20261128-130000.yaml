@@ -1,4 +1,0 @@
-description: |
-  The coaching agent now checks the settings that change the economy, like a bonus for the AI or game options for
-  starting resources and income, tells the player about them and takes them into account when it compares economies.
-  The AGENTS.md of the init sub-command needs to be re-generated.

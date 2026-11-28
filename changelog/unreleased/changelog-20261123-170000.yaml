@@ -1,4 +1,0 @@
-description: |
-  Units destroyed in a chain reaction of exploding buildings now count as killed by whoever killed the first building.
-  The report also shows the energy of killed and lost units and the income they could have produced. Existing replays
-  need to be played back again and the AGENT.md of the init sub-command needs to be re-generated.

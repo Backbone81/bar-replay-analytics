@@ -5,6 +5,25 @@
 ## Unreleased
 
 
+## v0.2.0 (2026-11-28)
+
+- Playbacks no longer fail after 10 minutes: long games with thousands of units take longer even at full speed. The
+analytics widget now logs when it is active and a heartbeat every minute, and a playback is stopped only when it
+does not become active within 5 minutes or its heartbeat is missing for 3 minutes. The widget also quits when the
+game speed could not be raised, as the replay would play in real time.
+- Units destroyed in a chain reaction of exploding buildings now count as killed by whoever killed the first building.
+The report also shows the energy of killed and lost units and the income they could have produced. Existing replays
+need to be played back again and the AGENT.md of the init sub-command needs to be re-generated.
+- Replays on engines before 2025.06.04 can now be played back and reported.
+- The BAR data dir is now also found in `~/.local/share/BeyondAllReason` (`$XDG_DATA_HOME/BeyondAllReason`), where the
+AUR package `beyondallreason` (Arch Linux, CachyOS) installs BAR, so `--bar-data-dir` is no longer needed there.
+- The coaching agent now checks the settings that change the economy, like a bonus for the AI or game options for
+starting resources and income, tells the player about them and takes them into account when it compares economies.
+The AGENTS.md of the init sub-command needs to be re-generated.
+- The coach can now compare a player with the top 100 duel players: `init` writes `duel-aggregates.json`, statistics
+of their games per map and faction (economy, opening build orders, tech timings), made with the new sub-command
+`replay aggregate`. Existing workspaces need the new AGENTS.md and duel-aggregates.json from `init`.
+
 ## v0.1.0 (2026-11-15)
 
 - Initial release.
