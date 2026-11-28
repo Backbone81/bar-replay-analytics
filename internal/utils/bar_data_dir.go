@@ -33,11 +33,14 @@ func IsBarDataDir(dir string) bool {
 }
 
 // BarDataDirCandidates returns the BAR launcher's write dirs on the operating system goos (a runtime.GOOS value), in
-// the order BarDataDir checks them (spring-launcher src/write_path.js, flathub info.beyondallreason.bar run.sh):
+// the order BarDataDir checks them (spring-launcher src/write_path.js, flathub info.beyondallreason.bar run.sh, the
+// run.sh of the AUR package beyondallreason):
 //
 //   - windows: %LOCALAPPDATA%\Programs\Beyond-All-Reason\data, the installer's default folder
 //   - linux: ~/.var/app/info.beyondallreason.bar/data (Flatpak), then for the AppImage <documents dir>/Beyond All
-//     Reason (see documentsDir) and $XDG_STATE_HOME/Beyond All Reason ($XDG_STATE_HOME defaults to ~/.local/state)
+//     Reason (see documentsDir) and $XDG_STATE_HOME/Beyond All Reason ($XDG_STATE_HOME defaults to ~/.local/state),
+//     then for the AUR package (Arch Linux, CachyOS) $XDG_DATA_HOME/BeyondAllReason ($XDG_DATA_HOME
+//     defaults to ~/.local/share)
 //
 // homeDir is the user's home folder. Other systems have none.
 func BarDataDirCandidates(goos string, homeDir string) []string {
@@ -53,10 +56,15 @@ func BarDataDirCandidates(goos string, homeDir string) []string {
 		if stateHome == "" {
 			stateHome = filepath.Join(homeDir, ".local", "state")
 		}
+		dataHome := os.Getenv("XDG_DATA_HOME")
+		if dataHome == "" {
+			dataHome = filepath.Join(homeDir, ".local", "share")
+		}
 		return []string{
 			filepath.Join(homeDir, ".var", "app", "info.beyondallreason.bar", "data"),
 			filepath.Join(documentsDir(homeDir), barTitle),
 			filepath.Join(stateHome, barTitle),
+			filepath.Join(dataHome, "BeyondAllReason"),
 		}
 	default:
 		return nil

@@ -41,6 +41,7 @@ game you play. It looks for it where the BAR installers put it:
 | Windows | `%LOCALAPPDATA%\Programs\Beyond-All-Reason\data` |
 | Linux, AppImage | `~/.local/state/Beyond All Reason` (`$XDG_STATE_HOME/Beyond All Reason`) |
 | Linux, Flatpak | `~/.var/app/info.beyondallreason.bar/data` |
+| Linux, AUR package (Arch Linux, CachyOS) | `~/.local/share/BeyondAllReason` (`$XDG_DATA_HOME/BeyondAllReason`) |
 
 It uses the first of these that holds BAR. If BAR is somewhere else, the commands say so; then pass the folder with
 `--bar-data-dir "<BAR data>"` to every command. Do the same if you have several BAR installs and want another one

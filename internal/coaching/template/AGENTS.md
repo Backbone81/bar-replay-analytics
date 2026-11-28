@@ -28,6 +28,7 @@ it by themselves where the BAR installers put it:
 - Linux, Flatpak: `~/.var/app/info.beyondallreason.bar/data`
 - Linux, AppImage: `~/Documents/Beyond All Reason` (the documents folder of the desktop), or
   `~/.local/state/Beyond All Reason`
+- Linux, AUR package `beyondallreason` (Arch Linux, CachyOS): `~/.local/share/BeyondAllReason`
 
 They use the first of these, in this order, in which the BAR launcher has run (it holds `launcher-logs/`). If a
 command reports that it found no BAR data dir, BAR was installed into another folder, or the player has several BAR

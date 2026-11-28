@@ -38,15 +38,25 @@ var _ = Describe("BarDataDir", func() {
 			Expect(utils.BarDataDirCandidates("windows", "/home/user")).To(BeEmpty())
 		})
 
-		It("returns the Flatpak's and the AppImage's folders on Linux", func() {
+		It("returns the Flatpak's, the AppImage's and the AUR package's folders on Linux", func() {
 			GinkgoT().Setenv("XDG_CONFIG_HOME", GinkgoT().TempDir())
 			GinkgoT().Setenv("XDG_STATE_HOME", "")
+			GinkgoT().Setenv("XDG_DATA_HOME", "")
 
 			Expect(utils.BarDataDirCandidates("linux", "/home/user")).To(Equal([]string{
 				filepath.Join("/home/user", ".var", "app", "info.beyondallreason.bar", "data"),
 				filepath.Join("/home/user", "Documents", "Beyond All Reason"),
 				filepath.Join("/home/user", ".local", "state", "Beyond All Reason"),
+				filepath.Join("/home/user", ".local", "share", "BeyondAllReason"),
 			}))
+		})
+
+		It("follows XDG_DATA_HOME for the AUR package", func() {
+			GinkgoT().Setenv("XDG_CONFIG_HOME", GinkgoT().TempDir())
+			GinkgoT().Setenv("XDG_DATA_HOME", "/data")
+
+			Expect(utils.BarDataDirCandidates("linux", "/home/user")).
+				To(ContainElement(filepath.Join("/data", "BeyondAllReason")))
 		})
 
 		It("follows XDG_STATE_HOME for the AppImage", func() {
@@ -123,6 +133,7 @@ var _ = Describe("BarDataDir", func() {
 			GinkgoT().Setenv("HOME", home)
 			GinkgoT().Setenv("XDG_CONFIG_HOME", "")
 			GinkgoT().Setenv("XDG_STATE_HOME", state)
+			GinkgoT().Setenv("XDG_DATA_HOME", "")
 			appImage := filepath.Join(state, "Beyond All Reason")
 			makeBarDataDir(appImage)
 
@@ -143,6 +154,7 @@ var _ = Describe("BarDataDir", func() {
 			GinkgoT().Setenv("HOME", GinkgoT().TempDir())
 			GinkgoT().Setenv("XDG_CONFIG_HOME", "")
 			GinkgoT().Setenv("XDG_STATE_HOME", "")
+			GinkgoT().Setenv("XDG_DATA_HOME", "")
 
 			Expect(utils.BarDataDir()).Error().To(HaveOccurred())
 		})
