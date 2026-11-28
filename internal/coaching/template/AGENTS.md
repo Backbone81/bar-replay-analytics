@@ -62,7 +62,8 @@ BAR saves every game as a `.sdfz` file in `demos/` of the data directory. Comman
    (the game crashed or was not ended) is skipped by `replay play`; tell the player instead of analyzing it.
 2. **Read the setup.** `replay report` needs a playback (step 3), but `replay inspect <replay>` and
    `replay script <replay>` work at once: map, game version, players, teams, AIs and game options. Find the player by
-   name. If several humans could be the player, ask.
+   name. If several humans could be the player, ask. Check the settings that change the economy (see "Settings that
+   change the economy") before you judge any number.
 3. **Play it back.** `replay play <replay>...` runs the game in a headless engine at maximum speed (a few minutes per
    game; several replays run in parallel) and writes `<replay name>_events.json` next to the replay, and the engine's
    output as `<replay name>.log`. A replay whose events file is current is not played again; an update of
@@ -149,8 +150,8 @@ Know the limits of the data:
 - The report has no reclaim income: the engine counts reclaimed metal and energy as produced, without telling them
   apart.
 - Reclaiming wrecks and trees makes income spike for a while. Don't read a spike as a stronger economy.
-- An income multiplier other than 1, or non-default game options, make a game unlike a standard one. Mention it when
-  you compare across games.
+- An income multiplier other than 1, or non-default game options, make a game unlike a standard one (see "Settings
+  that change the economy").
 - Idle time counts only commanders and mobile constructors. Construction turrets (nano turrets) are left out on
   purpose: players place them behind the front as repair stations, where waiting is their job.
 - An idle builder costs the player only while resources pile up. If the player spent everything they made in that
@@ -158,6 +159,36 @@ Know the limits of the data:
 - The data shows what happened, not what the player saw or did with the mouse: no vision or scouting, no camera, no
   selections, and micro only as the orders given. Don't claim the player missed or ignored something they may not have
   seen; ask instead.
+
+## Settings that change the economy
+
+Some lobby settings give a player or every player more or fewer resources. They change what an economy can be,
+and how hard the opponent is: an AI with a bonus of 50% makes half again as much from the same buildings, a much
+harder opponent than the same AI without it. Look for them in every game, before you compare any number:
+
+- **A player's bonus** (the lobby's "Add Bonus", `handicap` in the team's section of `replay script`): the report's
+  `incomeMultiplier` of each player, 1.5 for a bonus of 50%. The engine multiplies what that player's buildings make
+  with it (metal extractors, energy buildings), not reclaim. With the game option `bonusstartresourcemultiplier` it
+  also multiplies the starting resources.
+- **Game options** (`metadata.modOptions`) that change everyone's economy, for example starting resources and storage
+  (`startmetal`, `startenergy`, `startmetalstorage`, `startenergystorage`), income multipliers
+  (`multiplier_resourceincome`, `multiplier_metalextraction`, `multiplier_energyproduction`,
+  `multiplier_energyconversion`), `multiplier_buildpower`, tide strength (`map_tidal`), or unit restrictions such as
+  `unit_restrictions_noconverters` and `unit_restrictions_notech2`.
+- **Map options** (`metadata.mapOptions`), which a map defines for itself, may change it too.
+
+These are examples, not a complete list. For an option you don't know, look up what it does in the game's
+`modoptions.lua` and where `luarules/` or `gamedata/` read it (see "Looking things up"), and compare its value with
+the default there.
+
+When a setting changes the economy:
+
+- Tell the player at the start of the analysis, with its value: they may not know or remember it.
+- Compare economies with it in mind. Against an opponent with a bonus, raw income says little: compare what the
+  economy is built from (metal extractors, energy buildings) and the opponent's income divided by its multiplier.
+  Losing to an AI with a bonus is not losing to the same AI on equal terms; winning is worth more.
+- Compare with earlier games and strong players' games only with the same settings, or say how they differ.
+- Note the settings in the `training-log.md` entry.
 
 ## What to look at
 
@@ -269,7 +300,8 @@ tell the player you don't know.
 
 Append an entry to `training-log.md`:
 
-- the replay file name, date, map, opponent, game type, result and length
+- the replay file name, date, map, opponent, game type, result and length, and any setting that changes the
+  economy (see "Settings that change the economy")
 - a few key numbers, the same ones every game so they can be compared: e.g. metal income and metal extractors at 5 and
   10 minutes, idle builder time in the first 10 minutes, metal killed and lost
 - the findings and the advice you gave
