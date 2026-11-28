@@ -345,16 +345,19 @@
         {
           "time": "0:20",
           "name": "Metal Extractor",
+          "builder": "Cortex Commander 1",
           "buildRate": 1
         },
         {
           "time": "0:37",
           "name": "Graverobber",
+          "builder": "",
           "buildRate": 0
         },
         {
           "time": "1:30",
           "name": "Bot Lab",
+          "builder": "Cortex Commander 1",
           "buildRate": 2
         }
       ],
@@ -660,6 +663,7 @@
         {
           "time": "0:25",
           "name": "Metal Extractor",
+          "builder": "Armada Commander 1",
           "buildRate": 0.83
         }
       ],

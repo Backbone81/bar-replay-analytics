@@ -16,6 +16,9 @@ Markdown files; keep them up to date and read both at the start of every session
 - `player.md`: who the player is (see "First session"). Update it when you learn something new about them.
 - `training-log.md`: one entry per analyzed game, newest last (see "After the analysis").
 
+It also wrote `duel-aggregates.json`, statistics of strong players' games to compare with (see "Baselines"). Don't
+change it.
+
 Put intermediate output (queries, their results) into the `work/` subfolder, not next to these files. The playback's
 events file and the report are written next to the replay by the commands themselves.
 
@@ -99,7 +102,9 @@ Per player, all names as the BAR UI shows them (use these names with the player,
 - **Resurrection:** `metalValue`, what the units the player's resurrection bots brought back from wrecks would have
   cost to build, and `energySpent`, what resurrecting them cost (half the units' energy cost, no metal), in total and
   per interval.
-- **Opening build order:** what the player finished in the first 5 minutes, and when the first unit of each kind was
+- **Opening build order:** what the player finished in the first 5 minutes, each with the builder or factory that
+  started it (`builder`, numbered per name in the order the player got them, like `"Cortex Commander 1"` or
+  `"Bot Lab 1"`; commanders and constructors have the names of `builders`), and when the first unit of each kind was
   finished over the whole game.
 - **Metadata:** map, game version, length, winner, game options, income multipliers and AI difficulty.
 
@@ -244,15 +249,27 @@ A number means little alone. Compare, and say what you compare with:
    sends much of their metal or energy to allies looks weaker on their own numbers than they played.
 2. **The player's earlier games** from `training-log.md`, ideally on the same map and against the same opponent. On
    the first analysis there are none: say this game is the starting point, don't make up progress.
-3. **Strong players:** `replay download-top` downloads the recent games of the best players of a leaderboard into
-   `demos/leaderboard/`; `--map "<mapname>"` (the exact mapname from `replay script`, version included) downloads only
-   the games on the player's map, so raise `--days` to find enough of them, and try `--dry-run` first: it logs the
-   missing games, each with its player and rating, without downloading them. Then `replay play leaderboard` and
-   `replay report leaderboard` play back and report the games in the folder (only new ones are played and reported).
-   The folder keeps the games of earlier downloads, on other maps too, so add `--filter-map "<map name>"` (part of
-   the mapname, ignoring case, so every version of the map matches) to play back and report only those on the
-   player's map. Compare on the same map and game type only, and interval by interval, e.g. metal income or metal
-   extractors at minute 5.
+3. **Strong players:** `duel-aggregates.json` in this folder holds statistics of the winners of the top 100 duel
+   players' games (11,419 games, 2026-07-14 to 2026-11-11, game versions test-30628 to test-31908), one group per map
+   and faction. Use it as a rough indication of where the player stands, not as a target: these were games against
+   humans, and balance changed over the period. If the player's map and faction have no group, say so. The file is
+   large: query only the group you need with a short script or `jq`.
+   - `economy`: per interval, the 25th, 50th and 75th percentile (`p25`, `p50`, `p75`) of income, spending, waste,
+     metal extractors and idle builders. Late intervals only include the games that lasted that long.
+   - `builderBuildOrders`: the common openings of each builder (`"Cortex Commander 1"`, `"Bot Lab 1"`, ...) as a
+     tree of steps with `pickRate` (share of all players in the group) and `timeMedian`.
+   - `milestones`: per unit, how many players built it (`pickRate`) and when the first was finished.
+   - Each number has `uniquePlayers`: with fewer than about 50, treat it as a rough indication only.
+
+   For single strong games on the player's map, `replay download-top` downloads the recent games of the best players
+   of a leaderboard into `demos/leaderboard/`; `--map "<mapname>"` (the exact mapname from `replay script`, version
+   included) downloads only the games on the player's map, so raise `--days` to find enough of them, and try
+   `--dry-run` first: it logs the missing games, each with its player and rating, without downloading them. Then
+   `replay play leaderboard` and `replay report leaderboard` play back and report the games in the folder (only new
+   ones are played and reported). The folder keeps the games of earlier downloads, on other maps too, so add
+   `--filter-map "<map name>"` (part of the mapname, ignoring case, so every version of the map matches) to play back
+   and report only those on the player's map. Compare on the same map and game type only, and interval by interval,
+   e.g. metal income or metal extractors at minute 5.
 
 Don't quote "good" numbers from memory: BAR changes its balance often and they differ by map. Take them from the
 replays, and unit stats and game rules as described in "Looking things up".

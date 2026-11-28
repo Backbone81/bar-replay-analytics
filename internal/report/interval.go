@@ -2,7 +2,9 @@ package report
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
+	"strings"
 )
 
 // Interval is a span of the game from Start to End. JSON writes it as start-end in minutes:seconds, like
@@ -31,6 +33,32 @@ func (i Interval) String() string {
 // MarshalJSON writes the interval as a string, see String.
 func (i Interval) MarshalJSON() ([]byte, error) {
 	return json.Marshal(i.String())
+}
+
+// UnmarshalJSON reads an interval as MarshalJSON writes it: start-end, each as ParseDuration reads it, neither
+// negative.
+func (i *Interval) UnmarshalJSON(data []byte) error {
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	startText, endText, ok := strings.Cut(text, "-")
+	if !ok {
+		return fmt.Errorf("interval %q: want start-end", text)
+	}
+	start, err := ParseDuration(startText)
+	if err != nil {
+		return fmt.Errorf("interval %q: %w", text, err)
+	}
+	end, err := ParseDuration(endText)
+	if err != nil {
+		return fmt.Errorf("interval %q: %w", text, err)
+	}
+	if end < 0 {
+		return fmt.Errorf("interval %q: want no negative end", text)
+	}
+	*i = Interval{Start: start, End: end}
+	return nil
 }
 
 // frameSpan is a span of frames, from start to end.

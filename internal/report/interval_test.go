@@ -41,4 +41,28 @@ var _ = Describe("Interval", func() {
 			Expect(json.Marshal(value)).To(MatchJSON(`{"time": "0:00-5:00"}`))
 		})
 	})
+
+	Context("UnmarshalJSON", func() {
+		DescribeTable("reads the interval as MarshalJSON writes it",
+			func(text string, start time.Duration, end time.Duration) {
+				var interval report.Interval
+				Expect(json.Unmarshal([]byte(`"`+text+`"`), &interval)).To(Succeed())
+				Expect(interval).To(Equal(report.Interval{Start: report.Duration(start), End: report.Duration(end)}))
+			},
+			Entry("from the start of the game", "0:00-5:00", time.Duration(0), 5*time.Minute),
+			Entry("more than an hour", "60:00-60:33", time.Hour, time.Hour+33*time.Second),
+		)
+
+		DescribeTable("rejects what MarshalJSON does not write",
+			func(data string) {
+				var interval report.Interval
+				Expect(json.Unmarshal([]byte(data), &interval)).NotTo(Succeed())
+			},
+			Entry("empty", `""`),
+			Entry("one duration", `"5:00"`),
+			Entry("a negative start", `"-0:10-0:05"`),
+			Entry("a negative end", `"0:00--0:05"`),
+			Entry("an invalid start", `"5-10:00"`),
+		)
+	})
 })

@@ -19,11 +19,13 @@ var _ = Describe("OpeningBuildOrder", func() {
 			{
 				Time:      report.Duration(20 * time.Second),
 				Name:      "Metal Extractor",
+				Builder:   "Cortex Commander 1",
 				BuildRate: 1,
 			},
 			{
 				Time:      report.Duration(90 * time.Second),
 				Name:      "Bot Lab",
+				Builder:   "Cortex Commander 1",
 				BuildRate: 2,
 			},
 		}))
@@ -31,6 +33,7 @@ var _ = Describe("OpeningBuildOrder", func() {
 			{
 				Time:      report.Duration(25 * time.Second),
 				Name:      "Metal Extractor",
+				Builder:   "Armada Commander 1",
 				BuildRate: 0.83,
 			},
 		}))
@@ -46,6 +49,44 @@ var _ = Describe("OpeningBuildOrder", func() {
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.Players[0].OpeningBuildOrder[2].BuildRate).To(BeNumerically("==", 1))
+	})
+
+	It("names a factory as the builder of its units, numbered per name", func() {
+		result, err := report.NewReport(
+			newTestDemo(),
+			newTestSetupScript(),
+			newTestEventsFile(),
+			report.WithOpeningBuildOrderLength(6*time.Minute),
+		)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Players[0].OpeningBuildOrder[2].Builder).To(Equal("Bot Lab 1"))
+	})
+
+	It("numbers a builder given back to the player anew", func() {
+		eventsFile := newTestEventsFile()
+		eventsFile.Events = append(eventsFile.Events[:2],
+			events.Event{
+				Frame:     10,
+				UnitGiven: &events.UnitGiven{UnitID: 100, UnitDefID: 1, OldTeam: 0, NewTeam: 1},
+			},
+			events.Event{
+				Frame:     20,
+				UnitGiven: &events.UnitGiven{UnitID: 100, UnitDefID: 1, OldTeam: 1, NewTeam: 0},
+			},
+			events.Event{
+				Frame:       30,
+				UnitCreated: &events.UnitCreated{UnitID: 101, UnitDefID: 2, UnitTeam: 0, BuilderID: new(100)},
+			},
+			events.Event{Frame: 600, UnitFinished: &events.UnitFinished{UnitID: 101, UnitDefID: 2, UnitTeam: 0}},
+		)
+		eventsFile.End.Frame = 600
+
+		result, err := report.NewReport(newTestDemo(), newTestSetupScript(), eventsFile)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Players[0].OpeningBuildOrder).To(HaveLen(1))
+		Expect(result.Players[0].OpeningBuildOrder[0].Builder).To(Equal("Cortex Commander 2"))
 	})
 
 	It("leaves out resurrected units, which are finished when they are created", func() {

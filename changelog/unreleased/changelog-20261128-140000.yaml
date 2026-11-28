@@ -1,0 +1,4 @@
+description: |
+  The coach can now compare a player with the top 100 duel players: `init` writes `duel-aggregates.json`, statistics
+  of their games per map and faction (economy, opening build orders, tech timings), made with the new sub-command
+  `replay aggregate`. Existing workspaces need the new AGENTS.md and duel-aggregates.json from `init`.

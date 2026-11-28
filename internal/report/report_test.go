@@ -299,6 +299,20 @@ update testdata/ with: go test ./internal/report -update`, report.FormatVersion)
 			),
 		)
 
+		DescribeTable("reads back the reports in testdata/ as they were written",
+			func(goldenFileName string) {
+				golden, err := os.ReadFile(filepath.Join("testdata", goldenFileName))
+				Expect(err).NotTo(HaveOccurred())
+
+				var result report.Report
+				Expect(json.Unmarshal(golden, &result)).To(Succeed())
+
+				Expect(json.Marshal(result)).To(MatchJSON(golden))
+			},
+			Entry("with the default configuration", "report.json"),
+			Entry("with an opening and later intervals", "report_intervals.json"),
+		)
+
 		It("holds the format versions of the report and of the events file", func() {
 			eventsFile := newTestEventsFile()
 			eventsFile.FormatVersion = 3
