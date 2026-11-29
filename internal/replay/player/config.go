@@ -33,7 +33,8 @@ type Config struct {
 	Filter utils.Filter
 
 	// MaxReplays is how many replays a BatchPlayer plays back at most: the first ones, in file path order, that match
-	// Filter and whose events file is not current. A replay whose playback fails counts too. Zero means no limit.
+	// Filter and whose events file is not current. A replay whose playback fails counts too, one that cannot be read
+	// (utils.ReadReplayInfo) does not. Zero means no limit.
 	MaxReplays int
 
 	// WidgetStartTimeout is how long a playback may take until the analytics widget logs that it is active (see

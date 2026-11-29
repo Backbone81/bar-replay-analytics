@@ -97,8 +97,8 @@ func ReadFormatVersion(reader io.Reader) (*File, error) {
 	return &file, nil
 }
 
-// ReadFormatVersionFile reads the events file at filePath with ReadFormatVersion. Like ReadFile, it reads the file
-// with os.ReadFile.
+// ReadFormatVersionFile reads the events file at filePath with ReadFormatVersion. Like ReadFile, it opens the file
+// with os.Open.
 func ReadFormatVersionFile(filePath string) (*File, error) {
 	file, err := os.Open(filePath) //nolint:gosec // Opening the file the caller names is the purpose of ReadFile.
 	if err != nil {

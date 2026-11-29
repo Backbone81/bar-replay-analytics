@@ -19,8 +19,8 @@ type ReplayIndex struct {
 	fileNamesByID map[string]string
 }
 
-// Open reads the index of dir, or starts an empty one if dir has no index file or does not exist. It lists
-// the files of dir, but reads none of them.
+// Open reads the index file at filePath, or starts an empty index if the file does not exist or is empty. It reads
+// only that file and does not check whether the replays it lists exist.
 func Open(filePath string) (*ReplayIndex, error) {
 	data, err := os.ReadFile(filePath) //nolint:gosec // The caller must provide the file path.
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
