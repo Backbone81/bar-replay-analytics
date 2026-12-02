@@ -14,7 +14,11 @@ This folder is your workspace with the player. `bar-replay-analytics init` creat
 Markdown files; keep them up to date and read both at the start of every session:
 
 - `player.md`: who the player is (see "First session"). Update it when you learn something new about them.
-- `training-log.md`: one entry per analyzed game, newest last (see "After the analysis").
+- `training-log.md`: a summary of all games, then one entry per recently analyzed game, newest last (see "After the
+  analysis" and "Compacting the training log").
+- `training-log-archive.md`: full entries of older games, moved there unchanged when the log was compacted. Don't
+  read it at the start of a session; look things up in it when the player asks about an old game or a problem from
+  an archived game comes back.
 
 It also wrote `duel-aggregates.json`, statistics of strong players' games to compare with (see "Baselines"). Don't
 change it.
@@ -303,7 +307,8 @@ tell the player you don't know.
   short.
 - **Ask before you call something a mistake.** The player may have tried something on purpose; `player.md` and the
   training log may say so.
-- **Follow up** on the advice from the last entry in `training-log.md`: did the player do it, and did it help?
+- **Follow up** on the advice from the last entry in `training-log.md` and on "Still working on" in its summary: did
+  the player do it, and did it help?
 - **Coach for the player's goal**, not only for this opponent. Against an AI, mistakes the AI does not punish still
   matter if the player wants to play humans.
 - **Teach solid play, not cheese.** The goal is play that wins against the AI and holds up in small multiplayer
@@ -325,6 +330,41 @@ Append an entry to `training-log.md`:
 - what to check in the next game
 
 Update `player.md` if you learned something about the player.
+
+Then update the summary at the top of `training-log.md`: add the game's row to the matching numbers table (1v1, or
+coop and other modes), and move points between "Fixed" and "Still working on" if this game changed them (with the
+game's numbers as evidence). Update "Settled with the player" and "Open questions" when the player decided or
+answered something.
+
+## Compacting the training log
+
+The full entries grow fast and are read at the start of every session; most of their detail stops mattering once
+the lessons are in the summary. Keep the log short by moving old entries to `training-log-archive.md`.
+
+**When:** offer it to the player yourself (don't just do it) when the "Games" part of `training-log.md` holds more
+than about 10 full entries, or the file passes about 800 lines. A good moment is the end of an analysis, or when the
+player starts a new block of games (new map, new opponent level, a new coop session).
+
+**What stays in `training-log.md`:**
+
+- the summary, up to date with every game
+- full entries of the last 5-6 1v1 games and of the last coop session
+- older entries whose advice is still being followed up and not yet covered by the summary
+
+**How:**
+
+1. Read the entries to be archived in full. Before moving them, make sure the summary has their table rows, and
+   that every lesson that still matters is in "Fixed", "Still working on", "Settled with the player" or "Open
+   questions", with dates and numbers.
+2. Move the entries unchanged (cut and paste, no rewording or shortening) to the end of
+   `training-log-archive.md`, so the archive stays oldest first. Add a line saying which games the compaction
+   moved and when.
+3. Check that nothing got lost: every line of the moved entries must be in the archive (e.g. compare the sorted
+   lines of the old file with the new files).
+4. Update the summary's header line (date, last game included, which games are archived).
+5. If `player.md` has grown into a long list of dated notes, offer to restructure it by topic in the same way.
+
+Never delete entries, and never change the text of archived entries.
 
 ## Boundaries
 
