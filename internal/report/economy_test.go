@@ -101,7 +101,9 @@ var _ = Describe("Economy", func() {
 						Metal:  report.Resource{Produced: 2},
 						Energy: report.Resource{Wasted: 1},
 					},
+					Stored:          energyOverflowOnly(),
 					MetalExtractors: report.MetalExtractors{Tech1: 1},
+					Value:           commanderAndMetalExtractor(),
 					Builders:        report.BuilderClasses{Commander: report.BuilderUse{Alive: 1}},
 				},
 				{
@@ -110,7 +112,9 @@ var _ = Describe("Economy", func() {
 						Metal:  report.Resource{Produced: 12},
 						Energy: report.Resource{Wasted: 7},
 					},
+					Stored:          energyOverflowOnly(),
 					MetalExtractors: report.MetalExtractors{Tech1: 1},
+					Value:           commanderAndMetalExtractor(),
 					Builders:        report.BuilderClasses{Commander: report.BuilderUse{Alive: 1}},
 				},
 			}))
@@ -192,7 +196,9 @@ var _ = Describe("Economy", func() {
 			Expect(result.Players[0].Economy.Intervals).To(Equal([]report.EconomyInterval{{
 				Time:            report.Interval{Start: 0, End: report.Duration(60 * time.Second)},
 				PerSecond:       result.Players[0].Economy.PerSecond,
+				Stored:          energyOverflowOnly(),
 				MetalExtractors: report.MetalExtractors{Tech1: 1},
+				Value:           commanderAndMetalExtractor(),
 				Builders:        report.BuilderClasses{Commander: report.BuilderUse{Alive: 1}},
 			}}))
 		})
@@ -218,7 +224,9 @@ var _ = Describe("Economy", func() {
 						Metal:  report.Resource{Produced: 2, Used: 1},
 						Energy: report.Resource{Produced: 20, Wasted: 4},
 					},
+					Stored:          energyOverflowOnly(),
 					MetalExtractors: report.MetalExtractors{Tech1: 1},
+					Value:           commanderAndMetalExtractor(),
 					Builders:        report.BuilderClasses{Commander: report.BuilderUse{Alive: 1}},
 				},
 				{
@@ -227,7 +235,9 @@ var _ = Describe("Economy", func() {
 						Metal:  report.Resource{Produced: 22, Used: 21},
 						Energy: report.Resource{Produced: 100, Wasted: 4},
 					},
+					Stored:          energyOverflowOnly(),
 					MetalExtractors: report.MetalExtractors{Tech1: 1},
+					Value:           commanderAndMetalExtractor(),
 					Builders:        report.BuilderClasses{Commander: report.BuilderUse{Alive: 1}},
 				},
 			}))
@@ -357,4 +367,18 @@ func intervalTimes(intervals []report.EconomyInterval) []string {
 		result[i] = interval.Time.String()
 	}
 	return result
+}
+
+// energyOverflowOnly returns what player 0 of the test game stored in an interval in which its energy overflowed the
+// whole time: the events file has no readings of level and storage, so only the overflow fractions are known.
+func energyOverflowOnly() *report.Stored {
+	return &report.Stored{Energy: report.StoredResource{OverflowFraction: 1}}
+}
+
+// commanderAndMetalExtractor returns the value of player 0 of the test game once its metal extractor is finished.
+func commanderAndMetalExtractor() report.Value {
+	return report.Value{
+		Economy: report.UnitValue{Count: 1},
+		Other:   report.UnitValue{Metal: 50, Count: 1},
+	}
 }

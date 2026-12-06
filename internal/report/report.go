@@ -16,7 +16,7 @@ import (
 // FormatVersion is the version of the report's format. Increase it whenever the report of the same replay and events
 // file changes (a field or value added, removed or computed differently), so that an outdated report can be told
 // apart. The golden test (testdata/report.json) fails on every such change to remind of it.
-const FormatVersion = 2
+const FormatVersion = 3
 
 // Report is the prepared analytics of a replay.
 type Report struct {
@@ -94,10 +94,16 @@ func NewReport(
 	if err != nil {
 		return nil, fmt.Errorf("events: %w", err)
 	}
-	builderActivities, err := newBuilderActivities(eventsFile, len(players))
+	builderActivities, err := newBuilderActivities(eventsFile, len(players), builderClassOf)
 	if err != nil {
 		return nil, fmt.Errorf("events: %w", err)
 	}
+	factoryActivities, err := newBuilderActivities(eventsFile, len(players), factoryClassOf)
+	if err != nil {
+		return nil, fmt.Errorf("events: %w", err)
+	}
+	valueHistories := newValueHistories(eventsFile, len(players))
+	diedFrames := teamDiedFrames(eventsFile)
 	combatHistories := newCombatHistories(eventsFile, players)
 	mapGrid := newMapGrid(eventsFile, len(players), config)
 	resurrectionHistories := newResurrectionHistories(eventsFile, len(players))
@@ -106,12 +112,24 @@ func NewReport(
 	lossSpans := lossLocationSpans(spans, config)
 	for i := range players {
 		players[i].setFactionFromStartUnit(eventsFile)
+		diedFrame, isDead := diedFrames[i]
+		readingsEnd := endFrame
+		if isDead {
+			readingsEnd = min(diedFrame, endFrame)
+		}
 		players[i].Economy = newEconomy(
 			economyHistory(replay, eventsFile, i),
-			metalExtractors[i],
-			builderActivities[i],
+			economySources{
+				metalExtractors: metalExtractors[i],
+				values:          valueHistories[i],
+				builders:        builderActivities[i],
+				factories:       factoryActivities[i],
+				readings:        newStoredReadings(eventsFile, i, diedFrame, isDead, endFrame),
+				readingsEnd:     readingsEnd,
+			},
 			spans,
 			endFrame,
+			config,
 		)
 		players[i].Combat = newCombat(combatHistories[i], spans)
 		players[i].LossLocations = newLossLocations(combatHistories[i], mapGrid, lossSpans)
@@ -119,6 +137,7 @@ func NewReport(
 		players[i].OpeningBuildOrder = buildOrders[i]
 		players[i].FirstFinished = firstFinished[i]
 		players[i].Builders = builderActivities[i].builders(eventsFile.UnitDefs, config)
+		players[i].Factories = factoryActivities[i].builders(eventsFile.UnitDefs, config)
 	}
 	for _, player := range players {
 		teams[player.TeamID].PlayerIDs = append(teams[player.TeamID].PlayerIDs, player.PlayerID)

@@ -29,6 +29,9 @@ var _ = Describe("Config", func() {
 			Entry("negative opening interval length", report.WithOpeningIntervalLength(-time.Minute)),
 			Entry("negative opening build order length", report.WithOpeningBuildOrderLength(-time.Minute)),
 			Entry("zero idle stretch length", report.WithIdleStretchLength(0)),
+			Entry("zero empty storage fraction", report.WithEmptyStorageFraction(0)),
+			Entry("empty storage fraction of 1", report.WithEmptyStorageFraction(1)),
+			Entry("negative empty storage fraction", report.WithEmptyStorageFraction(-0.1)),
 		)
 
 		It("accepts any opening interval length without an opening", func() {

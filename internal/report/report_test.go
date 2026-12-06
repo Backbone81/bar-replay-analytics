@@ -386,8 +386,10 @@ func newHostedEventsFile() *events.File {
 	return eventsFile
 }
 
-// newGoldenEventsFile returns the events of the test game with a kill and a resurrection added, so that every part of
-// the report has content.
+// newGoldenEventsFile returns the events of the test game with a kill, a resurrection, a factory of player 1 whose
+// queue is cancelled, a Wait toggled off on the commander of player 0, and each team's level and storage read at the
+// first frame and after each statistics entry of newTestDemo added, so that every part of the report has content.
+// Player 0 runs low on energy after 50 s.
 func newGoldenEventsFile() *events.File {
 	eventsFile := newTestEventsFile()
 	addEvents(eventsFile,
@@ -397,6 +399,24 @@ func newGoldenEventsFile() *events.File {
 		unitKilled(1200, 201, 6, 1, 0),
 		unitCreated(1500, 106, 2, 105),
 		unitFinished(1500, 106, 2),
+		teamResources(0, 0, 1000, 1000, 1000),
+		teamResources(0, 1, 1000, 1000, 1000),
+		teamResources(1, 0, 1000, 1000, 1000),
+		teamResources(1, 1, 1000, 1000, 1000),
+		teamResources(1501, 0, 400, 50, 1500),
+		teamResources(1501, 1, 900, 1000, 1000),
+		// Player 1 gets a bot lab, queues two units and cancels them.
+		events.Event{Frame: 300, UnitFinished: &events.UnitFinished{UnitID: 202, UnitDefID: 3, UnitTeam: 1}},
+		events.Event{Frame: 300, UnitIdle: &events.UnitIdle{UnitID: 202, UnitDefID: 3, UnitTeam: 1}},
+		events.Event{Frame: 450, UnitCommand: &events.UnitCommand{
+			UnitID: 202, UnitDefID: 3, UnitTeam: 1, CmdID: -4, CommandCount: 2,
+		}},
+		events.Event{Frame: 1200, UnitCommand: &events.UnitCommand{
+			UnitID: 202, UnitDefID: 3, UnitTeam: 1, CmdID: -4, CommandCount: 0,
+		}},
+		// The commander of player 0 waits, and is idle once Wait is toggled off.
+		commanderCommandEvent(600, 5, 1),
+		commanderCommandEvent(1350, 5, 0),
 	)
 	return eventsFile
 }

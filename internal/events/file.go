@@ -35,7 +35,8 @@ type File struct {
 	UnitDefs map[int]UnitDef `json:"unitDefs"`
 
 	// WeaponDefs provides the weapon defs the events and unit defs refer to, by weaponDefID: the weapons that killed
-	// units (UnitDestroyed.WeaponDefID) and the death explosions (UnitDef.DeathExplosion and SelfDExplosion).
+	// units (UnitDestroyed.WeaponDefID), the unit defs' weapons (UnitDef.Weapons) and the death explosions
+	// (UnitDef.DeathExplosion and SelfDExplosion).
 	WeaponDefs map[int]WeaponDef `json:"weaponDefs"`
 
 	// End provides when and why the widget stopped logging.
@@ -135,7 +136,8 @@ func (f *File) ValidateEnd() error {
 }
 
 // Validate returns an error if the file is incomplete, the game did not end, the map has no size, an event is invalid,
-// the frames go backwards, or an event or team refers to a unit def that is not in UnitDefs.
+// the frames go backwards, an event or team refers to a unit def that is not in UnitDefs, or a unit def's weapon refers
+// to a weapon def that is not in WeaponDefs.
 func (f *File) Validate() error {
 	if err := f.ValidateEnd(); err != nil {
 		return err
@@ -167,6 +169,18 @@ func (f *File) Validate() error {
 		}
 		if _, ok := f.UnitDefs[*team.StartUnit]; !ok {
 			return fmt.Errorf("events: team %d: start unit def %d is not in unitDefs", team.TeamID, *team.StartUnit)
+		}
+	}
+	return f.validateUnitWeapons()
+}
+
+// validateUnitWeapons returns an error if a unit def's weapon refers to a weapon def that is not in WeaponDefs.
+func (f *File) validateUnitWeapons() error {
+	for unitDefID, unitDef := range f.UnitDefs {
+		for _, weapon := range unitDef.Weapons {
+			if _, ok := f.WeaponDefs[weapon.WeaponDef]; !ok {
+				return fmt.Errorf("events: unit def %d: weapon def %d is not in weaponDefs", unitDefID, weapon.WeaponDef)
+			}
 		}
 	}
 	return nil

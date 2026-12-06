@@ -9,7 +9,7 @@ import (
 )
 
 // Economy is what a player produced and used of metal and energy, from its TeamStatistics history (economyHistory),
-// and per interval its metal extractors and builders, from the events.
+// what it kept in storage, and per interval its metal extractors, value, builders and factories, from the events.
 type Economy struct {
 	// Total provides the amounts over the whole game.
 	Total Resources `json:"total"`
@@ -20,6 +20,10 @@ type Economy struct {
 	// Intervals provides the economy in the intervals of Config, oldest first. The last one ends with the game, so it
 	// may be shorter. Is empty if the statistics history holds only the totals.
 	Intervals []EconomyInterval `json:"intervals"`
+
+	// Stored provides what the player kept in storage over the whole game.
+	// Is nil if the statistics history holds only the totals.
+	Stored *Stored `json:"stored,omitempty"`
 }
 
 // EconomyInterval is the economy in one interval of the game.
@@ -30,13 +34,26 @@ type EconomyInterval struct {
 	// PerSecond provides the average amounts per second in this interval.
 	PerSecond Resources `json:"perSecond"`
 
+	// Stored provides what the player kept in storage in this interval. A stored level is not added up over time like
+	// PerSecond, so it is not part of Resources.
+	// Is nil if the interval has neither a reading nor a statistics period.
+	Stored *Stored `json:"stored,omitempty"`
+
 	// MetalExtractors provides the metal extractors the player held at the end of this interval.
 	MetalExtractors MetalExtractors `json:"metalExtractors"`
+
+	// Value provides the metal value and number of the finished units the player held at the end of this interval, by
+	// category.
+	Value Value `json:"value"`
 
 	// Builders provides how many of the player's commanders and constructors (see Builder) were alive and idle in this
 	// interval, by class. Idle builders while resources pile up are wasted build power; while all income is spent,
 	// they are not.
 	Builders BuilderClasses `json:"builders"`
+
+	// Factories provides how many of the player's factories were alive and idle in this interval, by tech level, like
+	// Builders. A factory waiting for resources counts as busy; StoredResource.EmptyFraction shows that.
+	Factories FactoryClasses `json:"factories"`
 }
 
 // Resources provides amounts of metal and energy.
@@ -114,16 +131,38 @@ func teamStatistics(stats events.TeamStats) demo.TeamStatistics {
 	}
 }
 
-// newEconomy prepares the economy from a player's statistics history, metal extractor history and builder activity, in
-// the intervals of spans (newIntervalSpans) of a game which ended at endFrame. The amounts of an interval are the
-// difference of the entries at its start and end (statsAt), so it has none if the history holds only the totals.
-// Returns nil if the statistics history is empty.
+// economySources are what newEconomy prepares a player's economy from, besides the statistics history.
+type economySources struct {
+	// metalExtractors is the player's metal extractor history.
+	metalExtractors metalExtractorHistory
+
+	// values is the player's value history.
+	values valueHistory
+
+	// builders is the activity of the player's commanders and constructors.
+	builders builderActivity
+
+	// factories is the activity of the player's factories.
+	factories builderActivity
+
+	// readings are the player's readings of level and storage (newStoredReadings).
+	readings []storedReading
+
+	// readingsEnd is the frame the last reading stands for the time until: the end of the game, or when the player
+	// died if earlier.
+	readingsEnd int
+}
+
+// newEconomy prepares the economy from a player's statistics history and sources, in the intervals of spans
+// (newIntervalSpans) of a game which ended at endFrame. The amounts of an interval are the difference of the entries
+// at its start and end (statsAt), so it has none if the history holds only the totals. Returns nil if the statistics
+// history is empty.
 func newEconomy(
 	history []demo.TeamStatistics,
-	metalExtractors metalExtractorHistory,
-	builders builderActivity,
+	sources economySources,
 	spans []frameSpan,
 	endFrame int,
+	config Config,
 ) *Economy {
 	if len(history) == 0 {
 		return nil
@@ -139,16 +178,21 @@ func newEconomy(
 	if len(history) < 2 {
 		return economy
 	}
+	periods := newOverflowPeriods(history, endFrame)
 	for i, span := range spans {
 		start := statsAt(history, span.start, false)
 		end := statsAt(history, span.end, i == len(spans)-1)
 		economy.Intervals = append(economy.Intervals, EconomyInterval{
 			Time:            span.interval(),
 			PerSecond:       resources(end).sub(resources(start)).div(seconds(span.end - span.start)),
-			MetalExtractors: metalExtractors.at(span.end),
-			Builders:        builders.use(span),
+			Stored:          storedIn(sources.readings, periods, span, sources.readingsEnd, config),
+			MetalExtractors: sources.metalExtractors.at(span.end),
+			Value:           sources.values.at(span.end),
+			Builders:        sources.builders.builderClasses(span),
+			Factories:       sources.factories.factoryClasses(span),
 		})
 	}
+	economy.Stored = storedIn(sources.readings, periods, frameSpan{start: 0, end: endFrame}, sources.readingsEnd, config)
 	return economy
 }
 

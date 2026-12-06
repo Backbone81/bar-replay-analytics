@@ -32,6 +32,10 @@ type Config struct {
 
 	// MapGridCellSize is the longest side of a cell of the MapGrid, in elmos. Must be positive.
 	MapGridCellSize int
+
+	// EmptyStorageFraction is the fraction of the storage below which a stored level counts as close to empty
+	// (StoredResource.EmptyFraction). Must be above 0 and below 1.
+	EmptyStorageFraction float64
 }
 
 // DefaultConfig is the configuration NewReport starts from.
@@ -47,6 +51,8 @@ type Config struct {
 // MapGridCellSize is 2048 elmos (4 of the lobby's map size units of 512 elmos): the reach of one or two defences, more
 // than a cluster of metal spots, less than a base. BAR's maps are 3072 to 16384 elmos along a side, so a grid has 2 to
 // 8 columns and rows; a 1v1 map of 8192 x 8192 has 4 x 4.
+//
+// EmptyStorageFraction is 10%, a heuristic threshold for low storage: below it, a stall is close.
 var DefaultConfig = Config{
 	OpeningLength:           10 * time.Minute,
 	OpeningIntervalLength:   time.Minute,
@@ -54,6 +60,7 @@ var DefaultConfig = Config{
 	OpeningBuildOrderLength: 5 * time.Minute,
 	IdleStretchLength:       time.Minute,
 	MapGridCellSize:         2048,
+	EmptyStorageFraction:    0.1,
 }
 
 // Validate returns an error if a length of the configuration is invalid.
@@ -75,6 +82,9 @@ func (c Config) Validate() error {
 	}
 	if c.MapGridCellSize <= 0 {
 		return fmt.Errorf("map grid cell size: got %d, want > 0", c.MapGridCellSize)
+	}
+	if c.EmptyStorageFraction <= 0 || c.EmptyStorageFraction >= 1 {
+		return fmt.Errorf("empty storage fraction: got %v, want > 0 and < 1", c.EmptyStorageFraction)
 	}
 	return nil
 }

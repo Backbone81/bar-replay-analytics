@@ -4,7 +4,7 @@
 
 Reads the events file `<replay name>_events.json` that the analytics widget writes while a replay plays back headless
 (widget template under `internal/replay/player/widget/template/`). The file is one JSON object: `formatVersion`, the
-`events` in frame order (each a `frame` plus one key named after its widget call-in), then what is written once at the
+`events` in frame order (each a `frame` plus one key named after its widget call-in or `Spring` function), then what is written once at the
 end: `game`, `sides`, `teams`, `teamStats`, `unitDefs`, `weaponDefs` and `end`. The package documentation is in
 `doc.go`.
 
@@ -16,11 +16,17 @@ end: `game`, `sides`, `teams`, `teamStats`, `unitDefs`, `weaponDefs` and `end`. 
   `widget.FormatVersion` (`internal/replay/player/widget`).
 - `File` [file.go:File] with `Validate` and `ValidateEnd`.
 - `Event` [event.go:Event] (one pointer per type: `UnitCreated`, `UnitFinished`, `UnitDestroyed`, `UnitGiven`,
-  `UnitIdle`, `UnitCommand`, `UnitCmdDone`, `TeamDied`, `GameOver`), `Event.Validate`, `Event.UnitDefIDs`.
+  `UnitIdle`, `UnitCommand`, `UnitCmdDone`, `TeamDied`, `GameOver`, `TeamResources`), `Event.Validate`,
+  `Event.UnitDefIDs`.
 - Event payloads: `UnitCreated`, `UnitFinished`, `UnitDestroyed`, `UnitGiven` [unit.go]; `UnitIdle`, `UnitCommand`,
-  `UnitCmdDone` [command.go]; `TeamDied` [team_died.go]; `GameOver` [game_over.go].
+  `UnitCmdDone` [command.go]; `TeamDied` [team_died.go]; `GameOver` [game_over.go]; `TeamResources` (level and
+  storage of metal and energy, read right after each statistics entry of the team; the storage still counts a dead
+  unit until the engine deletes it) [team_resources.go].
 - Once-written data: `Game` and `Game.AverageWindOrFallback` [game.go], `Side` [side.go], `Team` [team.go],
-  `TeamStats` [team_stats.go], `UnitDef` [unit_def.go], `WeaponDef` [weapon_def.go].
+  `TeamStats` [team_stats.go], `UnitDef` (with `MetalStorage`, `EnergyStorage`, `SightDistance`,
+  `AirSightDistance`, `RadarDistance`, `SonarDistance`, `RadarDistanceJam`, `Speed`, `Health` and `Weapons`) and
+  `UnitWeapon` (`WeaponDef`, `OnlyTargets`: the category names the weapon may aim at, empty for unrestricted)
+  [unit_def.go], `WeaponDef` (with `Range`) [weapon_def.go].
 - `End`, `EndReason` with `EndReasonGameOver`, `EndReasonStalled`, `EndReasonNeverStarted`, `EndReasonShutdown`,
   `EndReasonSpeedNotRaised` [end.go].
 - Constants: `GameSpeed` (30) [common.go], `EnvDamageReclaimed` (-12), `EnvDamageKilledByLua` (-21) [unit.go],
@@ -31,7 +37,8 @@ end: `game`, `sides`, `teams`, `teamStats`, `unitDefs`, `weaponDefs` and `end`. 
 - Only `End.Reason == EndReasonGameOver` is accepted; a file without `End` is incomplete [file.go:ValidateEnd].
 - `File.Validate` also requires a positive map size, at most one event type per event, non-decreasing frames, an end
   frame not before the last event, and every unit def referred to by an event or a team's `StartUnit` present in
-  `UnitDefs` [file.go:Validate, event.go:Validate, event.go:UnitDefIDs].
+  `UnitDefs`, and every unit def weapon's `WeaponDef` present in `WeaponDefs` [file.go:Validate,
+  file.go:validateUnitWeapons, event.go:Validate, event.go:UnitDefIDs].
 - A build command has `CmdID < 0`; its built unit def is `-CmdID` [event.go:withBuild, command.go:UnitCommand].
 - Unknown event types and fields are ignored, so newer widget files still read [doc.go; event.go:Event].
 - A field the widget may omit is a pointer when its zero value is valid (e.g. `BuilderID`, `AttackerID`,

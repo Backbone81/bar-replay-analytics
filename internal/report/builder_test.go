@@ -68,6 +68,17 @@ var _ = Describe("Builders", func() {
 		Expect(result.Players[0].Builders[0].Idle).To(Equal(report.Duration(120 * time.Second)))
 	})
 
+	It("counts a builder idle from a command which leaves its queue empty without UnitIdle", func() {
+		eventsFile := newTestEventsFile()
+		// A Wait toggled off with nothing else queued: the engine sends no UnitIdle.
+		addEvents(eventsFile, commanderCommandEvent(300, 5, 1), commanderCommandEvent(900, 5, 0))
+
+		result, err := report.NewReport(newTestDemo(), newTestSetupScript(), eventsFile)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Players[0].Builders[0].Idle).To(Equal(report.Duration(280 * time.Second)))
+	})
+
 	It("ends the idle time and the span of a builder when it dies", func() {
 		eventsFile := newTestEventsFile()
 		addEvents(eventsFile,

@@ -4,9 +4,9 @@ Analyze your [Beyond All Reason](https://www.beyondallreason.info/) games from t
 coach you.
 
 `bar-replay-analytics` plays a replay back at maximum speed in the background and turns it into a report: your
-economy minute by minute, metal extractors, idle constructors, what you killed and lost, your build order, side by
-side with your opponent's. It also downloads the replays of the best players from the leaderboards, so you can compare
-your games with theirs.
+economy minute by minute, what you kept in storage, metal extractors, army and economy value over time, idle
+constructors and factories, what you killed and lost, your build order, side by side with your opponent's. It also
+downloads the replays of the best players from the leaderboards, so you can compare your games with theirs.
 
 The report is written for an AI agent (Claude Code, Codex, …) to read and coach you from. The tool ships the
 instructions for that agent.

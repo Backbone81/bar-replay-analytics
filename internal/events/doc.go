@@ -11,11 +11,13 @@
 //	"weaponDefs":{"<weaponDefID>":{...}},"end":{"frame":48227,"reason":"gameover"}}
 //
 // Each event has its game frame (GameSpeed per second) and one key, its name, that holds its fields. Events are named
-// after the call-in they come from in lower camel case (unitCreated is widget:UnitCreated), fields after the call-in's
-// parameters (unitTeam, attackerDefID). Event has one pointer per event type, so json.Unmarshal decodes it as is.
+// after the call-in or Spring function they come from in lower camel case (unitCreated is widget:UnitCreated,
+// teamResources is Spring.GetTeamResources), fields after the call-in's parameters or the function's results
+// (unitTeam, attackerDefID, metalStorage). Event has one pointer per event type, so json.Unmarshal decodes it as is.
 // Unknown event types and fields are ignored, so a newer widget's file can still be read.
 //
-// Every event comes from a call-in; the widget samples nothing. What does not change during the game, or what the
+// Every event comes from a call-in; the widget samples nothing on a schedule of its own: TeamResources is read in
+// GameFrame right after each statistics entry. What does not change during the game, or what the
 // engine records itself, is written once after the events: Game, Sides, Teams, TeamStats (every 15 s), the UnitDefs
 // the events and teams refer to, and the WeaponDefs the events and unit defs refer to.
 //

@@ -81,7 +81,7 @@ BAR saves every game as a `.sdfz` file in `demos/` of the data directory. Comman
    current. Start every analysis from the report.
 5. **Dig deeper if needed.** The events file holds every unit's creation, completion, death (with position and the
    engine's attacker, see "Know the limits of the data") and command. Query it for what the report does not show, e.g.
-   how long factories stood idle, or where within a cell of the map grid units died. The file is several megabytes:
+   where within a cell of the map grid units died. The file is several megabytes:
    never read it whole, query it with a short script (or `jq`) that prints only the aggregated result.
 
 ## What the report holds
@@ -91,9 +91,16 @@ Per player, all names as the BAR UI shows them (use these names with the player,
 - **Economy:** metal and energy produced, used, wasted (storage full) and shared with allies, as totals, averages per
   second and per interval. Intervals are 1 minute in the first 10 minutes and 5 minutes after, the same in every game,
   so games compare interval by interval.
+- **Stored resources:** per interval and for the whole game, the metal and energy kept in storage (average, minimum,
+  maximum), how much of the time it overflowed and how much of the time it was close to empty (a stall), and the
+  storage capacity. Metal piling up in storage is unspent income even when nothing is wasted yet.
 - **Metal extractors** held at the end of each interval, tech 1 and tech 2 apart.
+- **Value:** at the end of each interval, the metal value and number of the finished units the player held, as army,
+  defense, economy and other. Compare both players' to see who was ahead, and when.
 - **Builders:** per interval, how many commanders and tech 1 and tech 2 constructors were alive and idle. Per builder,
   its idle time and longer idle stretches with game times, and what it built.
+- **Factories:** the same as builders, for factories: per interval, how many tech 1, tech 2 and tech 3 (experimental
+  gantry) factories were alive and idle; per factory, its idle time, idle stretches and what it built.
 - **Combat:** units killed and lost, in total and per interval, also by the player's unit types: what each type killed
   and lost, and the enemy types that killed it most. Each count comes with the metal and energy spent on the units, and
   their `production`: the metal and energy per second the finished ones could make, the economy their player lost
@@ -112,7 +119,7 @@ Per player, all names as the BAR UI shows them (use these names with the player,
   finished over the whole game.
 - **Metadata:** map, game version, length, winner, game options, income multipliers and AI difficulty.
 
-The report has no factories and no positions finer than a cell of the map grid: for those, query the events file.
+The report has no positions finer than a cell of the map grid: for those, query the events file.
 
 Reading the JSON:
 
@@ -122,7 +129,21 @@ Reading the JSON:
 - Game times are strings in minutes:seconds (`"12:05"`), intervals are `"5:00-10:00"`.
 - `builders` per interval are average counts, not seconds: `alive: 3` means three builders held over the whole
   interval, `idle: 1.5` as much idle time as one and a half builders idle the whole interval. `idleFraction` of a
-  builder is a fraction from 0 to 1.
+  builder is a fraction from 0 to 1. `factories` per interval read the same: `alive` is the average number of factories
+  held, `idle` the average number standing idle; tiers `tech1`, `tech2` and `tech3` (the experimental gantry).
+- Idle time of constructors, commanders and factories starts when the queue runs empty, and also at a command that
+  leaves it empty without finishing an order (Wait toggled off, a cancelled factory queue).
+- `stored.metal` and `stored.energy` (per interval in `economy.intervals[]`, for the game in `economy.stored`):
+  `average`, `min` and `max` are the level in metal or energy; `storageMax` is the highest storage capacity and
+  `storageEnd` the capacity at the last reading in the interval, up to 15 s before its end. `overflowFraction` is the
+  share of time (0 to 1) in which the resource overflowed after sharing with allies: in team games, a full storage that
+  feeds allies shows as `sent`, not here. `emptyFraction` is the share of time with a level below 10% of storage. The
+  level fields are missing in an interval without a reading (after the player died).
+- `economy.intervals[].value`: `army`, `defense`, `economy` and `other`, each with `metal` (summed metal cost) and
+  `count` of the finished units held at the interval's end. A unit counts in the first that fits: `economy` is
+  commanders, every builder (factories, construction turrets, constructors, resurrection bots) and metal and energy
+  buildings; `army` is the other units with a weapon; `defense` the other buildings with a weapon; `other` the rest
+  (radars, jammers, walls).
 - `perSecond` amounts are metal or energy per second; `wasted` is what the engine calls excess.
 - `production` of killed and lost units is per second and potential, not what the units made when they died: wind
   turbines at the map's average wind (as BAR's UI shows it), energy converters at their full capacity, metal
@@ -130,9 +151,16 @@ Reading the JSON:
   energy those converters used: losing converters costs metal income but frees that energy. Compare it with the
   player's income in `economy` before and after the losses.
 - The events file is one object: `events` (each with its game `frame`, 30 per second, and one key naming the event,
-  like `unitDestroyed`), then `game` (with the map's wind and tide), `sides`, `teams`, `teamStats`, `unitDefs` (by
-  `unitDefID`; with `translatedHumanName`, the name the BAR UI shows, costs, and `deathExplosion`, the weapon a unit
-  explodes with) and `weaponDefs` (by `weaponDefID`). Events use the engine's names for their fields.
+  like `unitDestroyed`; `teamResources` holds a team's metal and energy level and storage, read every 15 s), then
+  `game` (with the map's wind and tide), `sides`, `teams`, `teamStats`, `unitDefs` (by `unitDefID`; with
+  `translatedHumanName`, the name the BAR UI shows, costs, `deathExplosion`, the weapon a unit explodes with,
+  `metalStorage`, `energyStorage`, `sightDistance`, `airSightDistance`, `radarDistance`, `sonarDistance` and
+  `radarDistanceJam` in elmos, `speed` in elmos per second, `health`, and `weapons`) and `weaponDefs` (by
+  `weaponDefID`, with `range` in elmos). Events use the engine's names for their fields.
+- Each of a unit def's `weapons` has its `weaponDef` and `onlyTargets`: the BAR unit categories the weapon may aim at.
+  `vtol` is aircraft; `notair` everything but aircraft; `surface` everything but aircraft and mobile underwater
+  units; `notsub` everything but submarines, so aircraft too; `canbeuw` and `underwater` amphibious and underwater
+  units. `[]` means unrestricted. A weapon may aim at aircraft if its list is `[]` or holds `vtol` or `notsub`.
 
 Know the limits of the data:
 
@@ -161,8 +189,17 @@ Know the limits of the data:
 - Reclaiming wrecks and trees makes income spike for a while. Don't read a spike as a stronger economy.
 - An income multiplier other than 1, or non-default game options, make a game unlike a standard one (see "Settings
   that change the economy").
-- Idle time counts only commanders and mobile constructors. Construction turrets (nano turrets) are left out on
+- Idle time counts commanders, mobile constructors and factories. Construction turrets (nano turrets) are left out on
   purpose: players place them behind the front as repair stations, where waiting is their job.
+- Factory idle time does not count a factory waiting for resources: that shows in `emptyFraction`. A right-click
+  cancel of part of a factory's queue can leave the factory counted as busy after its last build, until its next
+  order.
+- Stored level and storage are read every 15 s, right after each statistics entry: a stall or a peak between two
+  readings is missed. The storage still counts a storage building in its death animation, as the engine does, until
+  the next reading after it is gone.
+- `economy` value includes the commander (2700 metal) and every builder, so it is high from the start.
+- `onlyTargets` means "may aim at", not "is good against", and says nothing about firing into water: the Sumo's
+  `notsub` cannon may aim at aircraft.
 - An idle builder costs the player only while resources pile up. If the player spent everything they made in that
   interval, more build power would not have helped; more income would.
 - The data shows what happened, not what the player saw or did with the mouse: no vision or scouting, no camera, no
@@ -232,14 +269,13 @@ deeper with the events file, against strong players' replays on the same map:
 
 - **Build power against income:** the build power (`buildSpeed`) of the player's builders and factories over time,
   against their income. Too little leaves resources unspent; too much stalls everything.
-- **Army and economy value over time:** metal in finished units still alive, split into army and economy, for both
-  sides. It shows when the player was ahead, when the opponent was weak (after a lost fight or a switch to tech 2), and
+- **Army and economy value over time:** `economy.intervals[].value`, for both sides. It shows when the player was ahead, when the opponent was weak (after a lost fight or a switch to tech 2), and
   whether the player used that window.
 - **Trades by unit type:** the report's unit types per interval show which units paid off and which counter the
   opponent built; compare them with a strong player's on the same map.
 - **Map control:** where metal extractors stood (events) and where units died over time (`lossLocations`, both sides),
   to see where the front was and which expansions were lost.
-- **Factory use:** idle time of factories, especially during fights, when attention is elsewhere.
+- **Factory use:** idle time of factories (`factories`), especially during fights, when attention is elsewhere.
 - **Timings:** tech 2 metal extractors, tech 3, long-range weapons and nukes, against income and against the opponent.
 
 None of this applies until the basics hold: a top player's timing means nothing while constructors stand idle.
@@ -283,7 +319,8 @@ replays, and unit stats and game rules as described in "Looking things up".
 Don't answer from memory how much a unit costs, what it does or how a game rule works: BAR changes often. Look it up,
 in this order:
 
-1. The replay: the events file holds each unit's cost, build time, range and build power (`unitDefs`).
+1. The replay: the events file holds each unit's cost, build time, range, build power, sight, radar, speed, health and
+   weapons with their ranges and targets (`unitDefs`, `weaponDefs`).
 2. The game's source, at the version of the replay. With the player's OK, clone
    https://github.com/beyond-all-reason/Beyond-All-Reason into `work/Beyond-All-Reason` (`--filter=blob:none` keeps
    the first download small) and check out the replay's commit: the report's `metadata.gameVersion`

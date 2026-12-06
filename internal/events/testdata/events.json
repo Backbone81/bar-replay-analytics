@@ -14,6 +14,10 @@
       "unitIdle": { "unitID": 2858, "unitDefID": 101, "unitTeam": 0 }
     },
     {
+      "frame": 1,
+      "teamResources": { "teamID": 0, "metalCurrent": 1000, "metalStorage": 1000, "energyCurrent": 999.5, "energyStorage": 1000 }
+    },
+    {
       "frame": 15,
       "unitCommand": {
         "unitID": 2858,
@@ -129,6 +133,19 @@
       "energyMake": 30,
       "windGenerator": 0,
       "maxWeaponRange": 300,
+      "metalStorage": 500,
+      "energyStorage": 500,
+      "sightDistance": 450,
+      "airSightDistance": 585,
+      "radarDistance": 700,
+      "sonarDistance": 450,
+      "radarDistanceJam": 0,
+      "speed": 37.5,
+      "health": 3700,
+      "weapons": [
+        { "weaponDef": 17, "onlyTargets": ["notsub"] },
+        { "weaponDef": 17, "onlyTargets": [] }
+      ],
       "customParams": { "techlevel": "1", "unitgroup": "builder", "iscommander": "1" }
     },
     "102": {
@@ -147,8 +164,12 @@
       "energyMake": 0,
       "windGenerator": 0,
       "maxWeaponRange": 0,
+      "weapons": [],
       "customParams": {}
     }
+  },
+  "weaponDefs": {
+    "17": { "name": "corcomlaser", "damageAreaOfEffect": 6, "explosionSpeed": 3, "range": 300 }
   },
   "end": { "frame": 1800, "reason": "gameover" }
 }

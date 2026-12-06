@@ -64,7 +64,7 @@ func newTestDemo() *demo.Demo {
 // given by a gadget.
 func newTestEventsFile() *events.File {
 	return &events.File{
-		FormatVersion: 1,
+		FormatVersion: 3,
 		Events: []events.Event{
 			{Frame: 0, UnitCreated: &events.UnitCreated{UnitID: 100, UnitDefID: 1, UnitTeam: 0, X: 1698, Z: 6452}},
 			{Frame: 0, UnitFinished: &events.UnitFinished{UnitID: 100, UnitDefID: 1, UnitTeam: 0}},
@@ -181,6 +181,24 @@ func newTestEventsFile() *events.File {
 		},
 		End: &events.End{Frame: 9300, Reason: events.EndReasonGameOver},
 	}
+}
+
+// teamResources returns the event of a reading of the level and storage of the team with teamID at frame, with a metal
+// storage of 1000.
+func teamResources(
+	frame int,
+	teamID int,
+	metalCurrent float64,
+	energyCurrent float64,
+	energyStorage float64,
+) events.Event {
+	return events.Event{Frame: frame, TeamResources: &events.TeamResources{
+		TeamID:        teamID,
+		MetalCurrent:  metalCurrent,
+		MetalStorage:  1000,
+		EnergyCurrent: energyCurrent,
+		EnergyStorage: energyStorage,
+	}}
 }
 
 // versionString returns version as the NUL-padded VersionString of a DemoFileHeader.

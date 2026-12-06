@@ -88,19 +88,25 @@ func (e heldMetalExtractor) addTo(histories []metalExtractorHistory, frame int, 
 	histories[e.playerID] = histories[e.playerID].add(frame, e.isTech2, delta)
 }
 
-// isTech2 returns true if unitDef has a tech level (customParams "techlevel") of 2 or more. BAR sets tech level 1 for
-// unit defs which have none (gamedata/alldefs_post.lua), and so does isTech2. Returns an error if the tech level is not
-// a number.
+// isTech2 returns true if unitDef has a tech level (see techLevel) of 2 or more. Returns an error if the tech level is
+// not a number.
 func isTech2(unitDef events.UnitDef) (bool, error) {
-	techLevel, ok := unitDef.CustomParams["techlevel"]
+	level, err := techLevel(unitDef)
+	return level >= 2, err
+}
+
+// techLevel returns the tech level of unitDef (customParams "techlevel"). BAR sets tech level 1 for unit defs which
+// have none (gamedata/alldefs_post.lua), and so does techLevel. Returns an error if the tech level is not a number.
+func techLevel(unitDef events.UnitDef) (float64, error) {
+	text, ok := unitDef.CustomParams["techlevel"]
 	if !ok {
-		return false, nil
+		return 1, nil
 	}
-	level, err := strconv.ParseFloat(techLevel, 64)
+	level, err := strconv.ParseFloat(text, 64)
 	if err != nil {
-		return false, fmt.Errorf("tech level: %w", err)
+		return 0, fmt.Errorf("tech level: %w", err)
 	}
-	return level >= 2, nil
+	return level, nil
 }
 
 // add returns h with delta added to the metal extractors of a tech level held from frame on: tech 2 if isTech2, else

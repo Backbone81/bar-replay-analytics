@@ -46,3 +46,10 @@ func WithMapGridCellSize(mapGridCellSize int) Option {
 		config.MapGridCellSize = mapGridCellSize
 	}
 }
+
+// WithEmptyStorageFraction sets Config.EmptyStorageFraction.
+func WithEmptyStorageFraction(emptyStorageFraction float64) Option {
+	return func(config *Config) {
+		config.EmptyStorageFraction = emptyStorageFraction
+	}
+}

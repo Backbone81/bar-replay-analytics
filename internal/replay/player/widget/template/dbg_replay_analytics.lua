@@ -20,7 +20,10 @@ end
 --   {"formatVersion":...,"events":[...],"game":{...},"sides":[...],"teams":[...],"teamStats":{"<teamID>":[...]},
 --    "unitDefs":{"<unitDefID>":{...}},"weaponDefs":{"<weaponDefID>":{...}},"end":{"frame":...,"reason":...}}
 -- Each event is {"frame":...,"<event name>":{...}} on a line of its own, named, like its fields, after the call-in or
--- Spring function it comes from. Events come from call-ins only, nothing is sampled. Everything after "events" is
+-- Spring function it comes from. Events come from call-ins only, nothing is sampled on a schedule of its own:
+-- "teamResources" is Spring.GetTeamResources of a team, read in GameFrame once at the first frame and then whenever
+-- the engine added a statistics entry for the team (every 15 s), so it falls on the statistics' points. Everything
+-- after "events" is
 -- written once at the end: teamStats is Spring.GetTeamStatsHistory (every 15 s), unitDefs only those the events
 -- refer to, weaponDefs only those the events and unit defs refer to. "end" is written whenever logging stops; its
 -- reason is "gameover" only if the game ended. A file without it is incomplete: the engine crashed or was stopped.
@@ -52,7 +55,7 @@ local HEARTBEAT_SECONDS = 60
 -- The version of the events file's format, written as "formatVersion". Increase it whenever the events this widget
 -- writes change (an event, field or value added, removed or computed differently), so that bar-replay-analytics
 -- plays replays with older events files again. Its tests hold a hash of this file to remind of it.
-local FORMAT_VERSION = 2
+local FORMAT_VERSION = 3
 
 --------------------------------------------------------------------------------
 -- Engine API and state
@@ -70,6 +73,7 @@ local spGetPlayerInfo = Spring.GetPlayerInfo
 local spGetSideData = Spring.GetSideData
 local spGetTeamInfo = Spring.GetTeamInfo
 local spGetTeamList = Spring.GetTeamList
+local spGetTeamResources = Spring.GetTeamResources
 local spGetTeamRulesParam = Spring.GetTeamRulesParam
 local spGetTeamStatsHistory = Spring.GetTeamStatsHistory
 local spGetTimer = Spring.GetTimer
@@ -102,10 +106,12 @@ local EVENTS_FILE_NAME = (Game.demoPlayName or "replay") .. "_events.json"
 local isFactoryDef = {}
 local isBuilderDef = {} -- mobile builders: commanders and constructors; nano turrets are not followed
 local isExtractorDef = {} -- metal extractors
+local categoryNames = {} -- set of every unit category name of any unit def (modCategories)
 
 local eventsFile -- nil while not logging
 local isFirstEvent = true
 local teamIDs = {} -- set of every team but Gaia
+local statsCounts = {} -- the number of statistics entries of each team seen last, see readTeamResources
 local referencedUnitDefIDs = {} -- set of the unit defs the events refer to, written once at the end
 local referencedWeaponDefIDs = {} -- set of the weapon defs the events and unit defs refer to, written once at the end
 local pendingCommands = {} -- the "unitCommand" events not written yet, oldest first, see writePendingCommands
@@ -309,9 +315,41 @@ local function getTeams()
 	return teams
 end
 
+-- Returns the sorted unit category names a unit weapon may aim at, or {} (written as []) when it is unrestricted: a
+-- weapon without onlytargetcategory gets every category (UnitDef.cpp), so a set holding every name counts as that.
+local function getOnlyTargets(unitWeapon)
+	local onlyTargets = unitWeapon.onlyTargets or {}
+	for name in pairs(categoryNames) do
+		if not onlyTargets[name] then
+			local names = {}
+			for targetName, isTarget in pairs(onlyTargets) do
+				if isTarget then
+					names[#names + 1] = targetName
+				end
+			end
+			table.sort(names)
+			return names
+		end
+	end
+	return {}
+end
+
+-- The weapons of a unit def in the order of unitDef.weapons, each with its weapon def and the categories it may aim
+-- at. Notes the weapon defs.
+local function getUnitWeapons(unitDef)
+	local weapons = {}
+	for i, unitWeapon in ipairs(unitDef.weapons) do
+		weapons[i] = {
+			weaponDef = referenceWeaponDef(unitWeapon.weaponDef),
+			onlyTargets = getOnlyTargets(unitWeapon),
+		}
+	end
+	return weapons
+end
+
 -- The unit defs the events refer to, keyed by unitDefID, with the fields of UnitDefs the analysis needs. Notes the
--- weapon defs of their death explosions (deathExplosion, selfDExplosion: when it self-destructs), so call it before
--- getWeaponDefs.
+-- weapon defs of their weapons and death explosions (deathExplosion, selfDExplosion: when it self-destructs), so call
+-- it before getWeaponDefs. Distances are in elmos, speed in elmos per second.
 local function getUnitDefs()
 	local unitDefs = jsonObject({})
 	for unitDefID in pairs(referencedUnitDefIDs) do
@@ -338,6 +376,16 @@ local function getUnitDefs()
 			tidalGenerator = unitDef.tidalGenerator,
 			maxWeaponRange = unitDef.maxWeaponRange,
 			radius = unitDef.radius,
+			metalStorage = unitDef.metalStorage,
+			energyStorage = unitDef.energyStorage,
+			sightDistance = unitDef.sightDistance,
+			airSightDistance = unitDef.airSightDistance,
+			radarDistance = unitDef.radarDistance,
+			sonarDistance = unitDef.sonarDistance,
+			radarDistanceJam = unitDef.radarDistanceJam,
+			speed = unitDef.speed,
+			health = unitDef.health,
+			weapons = getUnitWeapons(unitDef),
 			deathExplosion = referenceWeaponDef(getWeaponDefID(unitDef.deathExplosion)),
 			selfDExplosion = referenceWeaponDef(getWeaponDefID(unitDef.selfDExplosion)),
 			customParams = jsonObject({
@@ -362,6 +410,7 @@ local function getWeaponDefs()
 			name = weaponDef.name,
 			damageAreaOfEffect = weaponDef.damageAreaOfEffect,
 			explosionSpeed = weaponDef.explosionSpeed,
+			range = weaponDef.range,
 		}
 	end
 	return weaponDefs
@@ -431,6 +480,9 @@ local function classifyUnitDefs()
 		if unitDef.extractsMetal > 0 then
 			isExtractorDef[unitDefID] = true
 		end
+		for name in pairs(unitDef.modCategories or {}) do
+			categoryNames[name] = true
+		end
 	end
 end
 
@@ -462,6 +514,27 @@ local function logIdleIfNoOrders(unitID, unitDefID, unitTeam)
 	local isFactory = isFactoryDef[unitDefID]
 	if (isFactory or isBuilderDef[unitDefID]) and getQueueCount(unitID, isFactory) == 0 then
 		writeEvent("unitIdle", { unitID = unitID, unitDefID = unitDefID, unitTeam = unitTeam })
+	end
+end
+
+-- Logs "teamResources" for each team whose statistics count grew since the last reading: the engine added an entry
+-- (CTeam::SlowUpdate, after this call-in of the frame before), so level and storage are those right after it. The
+-- count starts at 0, so each team is read at the first GameFrame too, after BAR set the start storage in GameStart.
+local function readTeamResources()
+	for teamID in pairs(teamIDs) do
+		local count = spGetTeamStatsHistory(teamID) or 0
+		if count > (statsCounts[teamID] or 0) then
+			statsCounts[teamID] = count
+			local metalCurrent, metalStorage = spGetTeamResources(teamID, "metal")
+			local energyCurrent, energyStorage = spGetTeamResources(teamID, "energy")
+			writeEvent("teamResources", {
+				teamID = teamID,
+				metalCurrent = metalCurrent,
+				metalStorage = metalStorage,
+				energyCurrent = energyCurrent,
+				energyStorage = energyStorage,
+			})
+		end
 	end
 end
 
@@ -568,6 +641,7 @@ end
 
 function widget:GameFrame(frame)
 	writePendingCommands(frame)
+	readTeamResources()
 	-- The skip only works once the game runs; the server then sends the rest of the replay as fast as it can.
 	if not isSkipSent and frame >= 1 then
 		isSkipSent = true

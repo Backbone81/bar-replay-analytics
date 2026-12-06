@@ -34,6 +34,9 @@ type Event struct {
 
 	// GameOver is written when the game ends.
 	GameOver *GameOver `json:"gameOver,omitempty"`
+
+	// TeamResources is written right after each statistics entry of a team: its resource levels and storage.
+	TeamResources *TeamResources `json:"teamResources,omitempty"`
 }
 
 // Validate returns an error if more than one event type is set.
@@ -48,6 +51,7 @@ func (e *Event) Validate() error {
 		e.UnitCmdDone != nil,
 		e.TeamDied != nil,
 		e.GameOver != nil,
+		e.TeamResources != nil,
 	}
 	count := 0
 	for _, set := range isSet {

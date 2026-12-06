@@ -98,6 +98,20 @@ var _ = Describe("File", func() {
 
 			Expect(events.Read(strings.NewReader(data))).Error().To(HaveOccurred())
 		})
+
+		It("rejects a unit def whose weapon is not in the weapon defs", func() {
+			data := strings.Replace(document(gameOverEnd), `{"name":"corcom"}`,
+				`{"name":"corcom","weapons":[{"weaponDef":17,"onlyTargets":[]}]}`, 1)
+
+			Expect(events.Read(strings.NewReader(data))).Error().To(HaveOccurred())
+		})
+
+		It("accepts a unit def whose weapon is in the weapon defs", func() {
+			data := strings.Replace(document(gameOverEnd), `{"name":"corcom"}},`,
+				`{"name":"corcom","weapons":[{"weaponDef":17,"onlyTargets":[]}]}},"weaponDefs":{"17":{"name":"x"}},`, 1)
+
+			Expect(events.Read(strings.NewReader(data))).Error().NotTo(HaveOccurred())
+		})
 	})
 
 	Context("ReadFormatVersion", func() {
@@ -222,6 +236,13 @@ func testdataFile() *events.File {
 			{Frame: 0, UnitCreated: &events.UnitCreated{UnitID: 2858, UnitDefID: 101, UnitTeam: 0, X: 1698, Z: 6452}},
 			{Frame: 0, UnitFinished: &events.UnitFinished{UnitID: 2858, UnitDefID: 101, UnitTeam: 0}},
 			{Frame: 0, UnitIdle: &events.UnitIdle{UnitID: 2858, UnitDefID: 101, UnitTeam: 0}},
+			{Frame: 1, TeamResources: &events.TeamResources{
+				TeamID:        0,
+				MetalCurrent:  1000,
+				MetalStorage:  1000,
+				EnergyCurrent: 999.5,
+				EnergyStorage: 1000,
+			}},
 			{Frame: 15, UnitCommand: &events.UnitCommand{
 				UnitID:       2858,
 				UnitDefID:    101,
@@ -346,7 +367,19 @@ func testdataFile() *events.File {
 				BuildDistance:       145,
 				EnergyMake:          30,
 				MaxWeaponRange:      300,
-				CustomParams:        map[string]string{"techlevel": "1", "unitgroup": "builder", "iscommander": "1"},
+				MetalStorage:        500,
+				EnergyStorage:       500,
+				SightDistance:       450,
+				AirSightDistance:    585,
+				RadarDistance:       700,
+				SonarDistance:       450,
+				Speed:               37.5,
+				Health:              3700,
+				Weapons: []events.UnitWeapon{
+					{WeaponDef: 17, OnlyTargets: []string{"notsub"}},
+					{WeaponDef: 17, OnlyTargets: []string{}},
+				},
+				CustomParams: map[string]string{"techlevel": "1", "unitgroup": "builder", "iscommander": "1"},
 			},
 			102: {
 				Name:                "corlab",
@@ -359,8 +392,12 @@ func testdataFile() *events.File {
 				CanMove:             true,
 				BuildSpeed:          150,
 				BuildDistance:       128,
+				Weapons:             []events.UnitWeapon{},
 				CustomParams:        map[string]string{},
 			},
+		},
+		WeaponDefs: map[int]events.WeaponDef{
+			17: {Name: "corcomlaser", DamageAreaOfEffect: 6, ExplosionSpeed: 3, Range: 300},
 		},
 		End: &events.End{Frame: 1800, Reason: events.EndReasonGameOver},
 	}

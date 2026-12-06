@@ -9,8 +9,9 @@ import (
 	"github.com/backbone81/bar-replay-analytics/internal/events"
 )
 
-// Builder is one commander or constructor of a player, while the player held it: from when it was finished or given to
-// the player until it died, was given away or the game ended.
+// Builder is one commander, constructor or factory of a player, while the player held it: from when it was finished or
+// given to the player until it died, was given away or the game ended. Player.Builders lists the commanders and
+// constructors, Player.Factories the factories.
 //
 // A constructor is a mobile builder which is no factory and cannot resurrect. Nano turrets are left out: they often
 // stand behind the front as repair stations, so their idle time is no mistake. The events do not tell what a builder
@@ -22,9 +23,10 @@ type Builder struct {
 	// Time is the span the player held this builder.
 	Time Interval `json:"time"`
 
-	// Idle is how long this builder was idle: from when its command queue ran empty (events.UnitIdle) until a command
-	// left it non-empty (events.UnitCommand.CommandCount), so a state or stop given to an idle builder keeps it idle.
-	// Walking to a build site or guarding counts as busy.
+	// Idle is how long this builder was idle: from when its command queue ran empty (events.UnitIdle) or a command left
+	// it empty (events.UnitCommand.CommandCount 0, e.g. Wait toggled off or a factory's queue cancelled, for which the
+	// engine sends no UnitIdle) until a command left it non-empty, so a state or stop given to an idle builder keeps it
+	// idle. A factory's queue is its build queue. Walking to a build site or guarding counts as busy.
 	Idle Duration `json:"idle"`
 
 	// IdleFraction is Idle as a fraction of Time, from 0 to 1, rounded to two decimals: 0.25 means idle a quarter of
@@ -39,18 +41,16 @@ type Builder struct {
 	Builds []BuildCount `json:"builds"`
 }
 
-// builderClass is the kind of a builder, by which BuilderClasses adds up their use. Per builder, its name tells it.
-type builderClass string
-
+// The classes of builders, by which BuilderClasses adds up their use. Per builder, its name tells it.
 const (
 	// builderClassCommander is a commander.
-	builderClassCommander builderClass = "commander"
+	builderClassCommander = "commander"
 
 	// builderClassTech1 is a constructor of tech level below 2, like the Construction Bot.
-	builderClassTech1 builderClass = "tech1"
+	builderClassTech1 = "tech1"
 
 	// builderClassTech2 is a constructor of tech level 2 or more, like the Advanced Construction Bot.
-	builderClassTech2 builderClass = "tech2"
+	builderClassTech2 = "tech2"
 )
 
 // BuildCount is how many units of one unit def a builder built.
@@ -74,9 +74,10 @@ type BuilderClasses struct {
 	Tech2 BuilderUse `json:"tech2"`
 }
 
-// BuilderUse is how builders of one class were used in an interval, as times summed over these builders and divided by
-// the interval's length, rounded to two decimals. Dividing by the length makes intervals of different lengths
-// comparable, and Idle comparable with Alive: Idle / Alive is the fraction of the builders' time they were idle.
+// BuilderUse is how builders or factories of one class were used in an interval, as times summed over these builders
+// and divided by the interval's length, rounded to two decimals. Dividing by the length makes intervals of different
+// lengths comparable, and Idle comparable with Alive: Idle / Alive is the fraction of the builders' time they were
+// idle.
 type BuilderUse struct {
 	// Alive is the summed time the player held these builders in the interval, divided by its length: the average
 	// number held.
@@ -95,8 +96,8 @@ type builderLife struct {
 	// unitDefID is the builder's unit def.
 	unitDefID int
 
-	// class is the kind of builder.
-	class builderClass
+	// class is the kind of builder, as the class function of newBuilderActivities returns it.
+	class string
 
 	// span is the span the player held the builder.
 	span frameSpan
@@ -137,9 +138,14 @@ type builderTracker struct {
 }
 
 // newBuilderActivities prepares the builder activity of each of numPlayers players, by player ID, from the events:
-// which builders each player held when, when they were idle, and what they built (see builtUnits). Builders held when
-// the events end are held until then. Returns an error if the tech level of a builder is not a number.
-func newBuilderActivities(eventsFile *events.File, numPlayers int) ([]builderActivity, error) {
+// which builders each player held when, when they were idle, and what they built (see builtUnits). classOf tells which
+// units are followed and their class: builderClassOf or factoryClassOf. Builders held when the events end are held
+// until then. Returns an error if classOf returns one.
+func newBuilderActivities(
+	eventsFile *events.File,
+	numPlayers int,
+	classOf func(events.UnitDef) (string, bool, error),
+) ([]builderActivity, error) {
 	tracker := builderTracker{
 		unitDefs:   eventsFile.UnitDefs,
 		activities: make([]builderActivity, numPlayers),
@@ -154,7 +160,7 @@ func newBuilderActivities(eventsFile *events.File, numPlayers int) ([]builderAct
 		case event.UnitFinished != nil:
 			finished := event.UnitFinished
 			tracker.finished[finished.UnitID] = true
-			if err := tracker.start(event.Frame, finished.UnitID, finished.UnitDefID, finished.UnitTeam); err != nil {
+			if err := tracker.start(event.Frame, finished.UnitID, finished.UnitDefID, finished.UnitTeam, classOf); err != nil {
 				return nil, err
 			}
 		case event.UnitDestroyed != nil:
@@ -166,7 +172,7 @@ func newBuilderActivities(eventsFile *events.File, numPlayers int) ([]builderAct
 			if !tracker.finished[given.UnitID] {
 				continue
 			}
-			if err := tracker.start(event.Frame, given.UnitID, given.UnitDefID, given.NewTeam); err != nil {
+			if err := tracker.start(event.Frame, given.UnitID, given.UnitDefID, given.NewTeam, classOf); err != nil {
 				return nil, err
 			}
 		case event.UnitIdle != nil:
@@ -174,6 +180,8 @@ func newBuilderActivities(eventsFile *events.File, numPlayers int) ([]builderAct
 		case event.UnitCommand != nil:
 			if event.UnitCommand.CommandCount > 0 {
 				tracker.setBusy(event.Frame, event.UnitCommand.UnitID)
+			} else {
+				tracker.setIdle(event.Frame, event.UnitCommand.UnitID)
 			}
 		}
 	}
@@ -186,14 +194,20 @@ func newBuilderActivities(eventsFile *events.File, numPlayers int) ([]builderAct
 	return tracker.activities, nil
 }
 
-// start starts the life of a builder the player with playerID got at frame, if it is a builder and the player is one.
-// Returns an error if the tech level of the builder is not a number.
-func (t *builderTracker) start(frame int, unitID int, unitDefID int, playerID int) error {
+// start starts the life of a builder the player with playerID got at frame, if classOf follows it and the player is
+// one. Returns an error if classOf returns one.
+func (t *builderTracker) start(
+	frame int,
+	unitID int,
+	unitDefID int,
+	playerID int,
+	classOf func(events.UnitDef) (string, bool, error),
+) error {
 	if playerID < 0 || playerID >= len(t.activities) {
 		return nil
 	}
 	unitDef := t.unitDefs[unitDefID]
-	class, ok, err := builderClassOf(unitDef)
+	class, ok, err := classOf(unitDef)
 	if err != nil {
 		return fmt.Errorf("unit def %q: %w", unitDef.Name, err)
 	}
@@ -306,43 +320,41 @@ func (l builderLife) buildCounts(unitDefs map[int]events.UnitDef) []BuildCount {
 	return counts
 }
 
-// use returns how the player's builders were used in span, see BuilderClasses.
-func (a builderActivity) use(span frameSpan) BuilderClasses {
-	var use BuilderClasses
+// use returns how the player's builders were used in span, by class, see BuilderUse. A class without builders in span
+// is missing.
+func (a builderActivity) use(span frameSpan) map[string]BuilderUse {
+	use := make(map[string]BuilderUse)
 	if span.end <= span.start {
 		return use
 	}
 	length := float64(span.end - span.start)
 	for _, life := range a.lives {
-		classUse := use.of(life.class)
+		classUse := use[life.class]
 		classUse.Alive += float64(life.span.overlap(span)) / length
 		for _, idle := range life.idle {
 			classUse.Idle += float64(idle.overlap(span)) / length
 		}
+		use[life.class] = classUse
 	}
-	for _, classUse := range []*BuilderUse{&use.Commander, &use.Tech1, &use.Tech2} {
-		classUse.Alive = roundTo2(classUse.Alive)
-		classUse.Idle = roundTo2(classUse.Idle)
+	for class, classUse := range use {
+		use[class] = BuilderUse{Alive: roundTo2(classUse.Alive), Idle: roundTo2(classUse.Idle)}
 	}
 	return use
 }
 
-// of returns the use of the builders of class.
-func (c *BuilderClasses) of(class builderClass) *BuilderUse {
-	switch class {
-	case builderClassCommander:
-		return &c.Commander
-	case builderClassTech1:
-		return &c.Tech1
-	case builderClassTech2:
-		return &c.Tech2
+// builderClasses returns the use of the commanders and constructors in span, see BuilderClasses.
+func (a builderActivity) builderClasses(span frameSpan) BuilderClasses {
+	use := a.use(span)
+	return BuilderClasses{
+		Commander: use[builderClassCommander],
+		Tech1:     use[builderClassTech1],
+		Tech2:     use[builderClassTech2],
 	}
-	panic(fmt.Sprintf("unknown builder class %q", class))
 }
 
 // builderClassOf returns the class of a unit def and true if it is a commander or constructor (see Builder), else
 // false. Returns an error if the tech level of a constructor is not a number.
-func builderClassOf(unitDef events.UnitDef) (builderClass, bool, error) {
+func builderClassOf(unitDef events.UnitDef) (string, bool, error) {
 	if !unitDef.IsBuilder || !unitDef.CanMove || unitDef.IsFactory || unitDef.CanResurrect {
 		return "", false, nil
 	}

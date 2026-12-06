@@ -68,6 +68,10 @@ type Player struct {
 
 	// Builders provides the commanders and constructors this player held, in the order it got them.
 	Builders []Builder `json:"builders"`
+
+	// Factories provides the factories this player held, in the order it got them. Construction turrets are no
+	// factories.
+	Factories []Builder `json:"factories"`
 }
 
 // AI describes an AI controlling a player.

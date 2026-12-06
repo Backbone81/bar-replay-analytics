@@ -1,6 +1,6 @@
 {
-  "formatVersion": 2,
-  "eventsFormatVersion": 1,
+  "formatVersion": 3,
+  "eventsFormatVersion": 3,
   "metadata": {
     "engineVersion": "2026.07.04",
     "gameVersion": "Beyond All Reason test-31756-0d4c3c3",
@@ -118,14 +118,52 @@
                 "sent": 0
               }
             },
+            "stored": {
+              "metal": {
+                "average": 900,
+                "min": 400,
+                "max": 1000,
+                "overflowFraction": 0,
+                "emptyFraction": 0,
+                "storageMax": 1000,
+                "storageEnd": 1000
+              },
+              "energy": {
+                "average": 842,
+                "min": 50,
+                "max": 1000,
+                "overflowFraction": 1,
+                "emptyFraction": 0.17,
+                "storageMax": 1500,
+                "storageEnd": 1500
+              }
+            },
             "metalExtractors": {
               "tech1": 2,
               "tech2": 0
             },
+            "value": {
+              "army": {
+                "metal": 0,
+                "count": 0
+              },
+              "defense": {
+                "metal": 0,
+                "count": 0
+              },
+              "economy": {
+                "metal": 0,
+                "count": 2
+              },
+              "other": {
+                "metal": 100,
+                "count": 2
+              }
+            },
             "builders": {
               "commander": {
                 "alive": 1,
-                "idle": 0
+                "idle": 0.25
               },
               "tech1": {
                 "alive": 0,
@@ -135,9 +173,43 @@
                 "alive": 0,
                 "idle": 0
               }
+            },
+            "factories": {
+              "tech1": {
+                "alive": 0,
+                "idle": 0
+              },
+              "tech2": {
+                "alive": 0,
+                "idle": 0
+              },
+              "tech3": {
+                "alive": 0,
+                "idle": 0
+              }
             }
           }
-        ]
+        ],
+        "stored": {
+          "metal": {
+            "average": 900,
+            "min": 400,
+            "max": 1000,
+            "overflowFraction": 0,
+            "emptyFraction": 0,
+            "storageMax": 1000,
+            "storageEnd": 1000
+          },
+          "energy": {
+            "average": 842,
+            "min": 50,
+            "max": 1000,
+            "overflowFraction": 1,
+            "emptyFraction": 0.17,
+            "storageMax": 1500,
+            "storageEnd": 1500
+          }
+        }
       },
       "combat": {
         "total": {
@@ -383,9 +455,11 @@
         {
           "name": "Cortex Commander 1",
           "time": "0:00-5:10",
-          "idle": "0:00",
-          "idleFraction": 0,
-          "idleStretches": [],
+          "idle": "4:25",
+          "idleFraction": 0.85,
+          "idleStretches": [
+            "0:45-5:10"
+          ],
           "builds": [
             {
               "name": "Metal Extractor",
@@ -412,6 +486,21 @@
           "idleFraction": 0,
           "idleStretches": [],
           "builds": []
+        }
+      ],
+      "factories": [
+        {
+          "name": "Bot Lab 1",
+          "time": "1:30-5:10",
+          "idle": "0:00",
+          "idleFraction": 0,
+          "idleStretches": [],
+          "builds": [
+            {
+              "name": "Construction Bot",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -480,9 +569,47 @@
                 "sent": 0
               }
             },
+            "stored": {
+              "metal": {
+                "average": 983,
+                "min": 900,
+                "max": 1000,
+                "overflowFraction": 0,
+                "emptyFraction": 0,
+                "storageMax": 1000,
+                "storageEnd": 1000
+              },
+              "energy": {
+                "average": 1000,
+                "min": 1000,
+                "max": 1000,
+                "overflowFraction": 0,
+                "emptyFraction": 0,
+                "storageMax": 1000,
+                "storageEnd": 1000
+              }
+            },
             "metalExtractors": {
               "tech1": 0,
               "tech2": 0
+            },
+            "value": {
+              "army": {
+                "metal": 0,
+                "count": 0
+              },
+              "defense": {
+                "metal": 0,
+                "count": 0
+              },
+              "economy": {
+                "metal": 500,
+                "count": 2
+              },
+              "other": {
+                "metal": 0,
+                "count": 0
+              }
             },
             "builders": {
               "commander": {
@@ -497,9 +624,43 @@
                 "alive": 0,
                 "idle": 0
               }
+            },
+            "factories": {
+              "tech1": {
+                "alive": 0.83,
+                "idle": 0.42
+              },
+              "tech2": {
+                "alive": 0,
+                "idle": 0
+              },
+              "tech3": {
+                "alive": 0,
+                "idle": 0
+              }
             }
           }
-        ]
+        ],
+        "stored": {
+          "metal": {
+            "average": 983,
+            "min": 900,
+            "max": 1000,
+            "overflowFraction": 0,
+            "emptyFraction": 0,
+            "storageMax": 1000,
+            "storageEnd": 1000
+          },
+          "energy": {
+            "average": 1000,
+            "min": 1000,
+            "max": 1000,
+            "overflowFraction": 0,
+            "emptyFraction": 0,
+            "storageMax": 1000,
+            "storageEnd": 1000
+          }
+        }
       },
       "combat": {
         "total": {
@@ -686,6 +847,18 @@
               "count": 1
             }
           ]
+        }
+      ],
+      "factories": [
+        {
+          "name": "Bot Lab 1",
+          "time": "0:10-5:10",
+          "idle": "4:35",
+          "idleFraction": 0.92,
+          "idleStretches": [
+            "0:40-5:10"
+          ],
+          "builds": []
         }
       ]
     }

@@ -31,7 +31,12 @@ too, so this contract lives here and not in `template/`.
   - It writes `events/<replay name>_events.json` into its own folder: `{"formatVersion", "events":[...], "game",
     "sides", "teams", "teamStats", "unitDefs", "weaponDefs", "end":{"frame","reason"}}`. The events are
     `unitCreated`, `unitFinished`, `unitDestroyed`, `unitGiven`, `unitIdle`, `unitCommand`, `unitCmdDone`,
-    `teamDied` and `gameOver`; `internal/events` reads and validates them. `unitIdle`, `unitCommand` and
+    `teamDied`, `gameOver` and `teamResources`; `internal/events` reads and validates them. `teamResources` is
+    `Spring.GetTeamResources` of a team (level and storage of metal and energy), read in `GameFrame` at the first frame
+    and whenever the team's statistics count (`Spring.GetTeamStatsHistory(teamID)`) grew, i.e. right after each new
+    statistics entry (`readTeamResources`). Unit defs also carry storage, sight, radar, sonar and jammer ranges, speed,
+    health and their `weapons` (weapon def and `onlyTargets` category names, `[]` for unrestricted,
+    `getOnlyTargets`); weapon defs carry `range`. `unitIdle`, `unitCommand` and
     `unitCmdDone` are logged only for commanders, constructors and factories (`isCommandLogged`,
     `logIdleIfNoOrders`). A `unitCommand` is held back and written at the next frame, with
     the unit's `commandCount` then (`writePendingCommands`).

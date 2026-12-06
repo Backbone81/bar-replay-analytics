@@ -30,6 +30,22 @@ var _ = Describe("Event", func() {
 
 			Expect(event.Validate()).NotTo(Succeed())
 		})
+
+		It("rejects a team resources event with a second type", func() {
+			event := events.Event{
+				Frame:         30,
+				TeamResources: &events.TeamResources{TeamID: 0},
+				TeamDied:      &events.TeamDied{TeamID: 0},
+			}
+
+			Expect(event.Validate()).NotTo(Succeed())
+		})
+
+		It("accepts a team resources event", func() {
+			event := events.Event{Frame: 1, TeamResources: &events.TeamResources{TeamID: 0, MetalStorage: 1000}}
+
+			Expect(event.Validate()).To(Succeed())
+		})
 	})
 
 	Context("UnitDefIDs", func() {
@@ -55,6 +71,12 @@ var _ = Describe("Event", func() {
 			event := events.Event{UnitCmdDone: &events.UnitCmdDone{UnitDefID: 101, CmdID: 90}}
 
 			Expect(event.UnitDefIDs()).To(Equal([]int{101}))
+		})
+
+		It("returns none for team resources", func() {
+			event := events.Event{TeamResources: &events.TeamResources{TeamID: 1}}
+
+			Expect(event.UnitDefIDs()).To(BeEmpty())
 		})
 
 		It("returns none for a team that died", func() {

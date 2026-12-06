@@ -67,6 +67,37 @@ type UnitDef struct {
 	// Radius is the radius of the unit's model in elmos.
 	Radius float64 `json:"radius"`
 
+	// MetalStorage is the metal storage the unit adds to its team.
+	MetalStorage float64 `json:"metalStorage"`
+
+	// EnergyStorage is the energy storage the unit adds to its team.
+	EnergyStorage float64 `json:"energyStorage"`
+
+	// SightDistance is how far the unit sees, in elmos.
+	SightDistance float64 `json:"sightDistance"`
+
+	// AirSightDistance is how far the unit sees aircraft, in elmos.
+	AirSightDistance float64 `json:"airSightDistance"`
+
+	// RadarDistance is the range of the unit's radar in elmos, 0 without one.
+	RadarDistance float64 `json:"radarDistance"`
+
+	// SonarDistance is the range of the unit's sonar in elmos, 0 without one.
+	SonarDistance float64 `json:"sonarDistance"`
+
+	// RadarDistanceJam is the range of the unit's radar jammer in elmos, 0 without one.
+	RadarDistanceJam float64 `json:"radarDistanceJam"`
+
+	// Speed is the unit's maximum speed in elmos per second, 0 for buildings.
+	Speed float64 `json:"speed"`
+
+	// Health is the unit's maximum health.
+	Health float64 `json:"health"`
+
+	// Weapons provides the unit's weapons in the order of the unit def.
+	// Is empty for a unit without weapons.
+	Weapons []UnitWeapon `json:"weapons"`
+
 	// DeathExplosion is the weapon def of the explosion the unit makes when it dies, a key of File.WeaponDefs. The
 	// engine fires it as the unit dies, with the dying unit as its attacker (CUnit::ForcedKillUnit in
 	// rts/Sim/Units/Unit.cpp).
@@ -82,4 +113,16 @@ type UnitDef struct {
 	// it converts per second) and "energyconv_efficiency" (the metal it makes per energy). A param the unit def does not
 	// set is missing.
 	CustomParams map[string]string `json:"customParams"`
+}
+
+// UnitWeapon is a weapon of a unit def.
+type UnitWeapon struct {
+	// WeaponDef is the weapon's weapon def, a key of File.WeaponDefs.
+	WeaponDef int `json:"weaponDef"`
+
+	// OnlyTargets provides the sorted BAR unit category names the weapon may aim at (the unit file's
+	// onlytargetcategory, lower case): the engine aims it only at units in one of them. "May aim at" says nothing about
+	// how well it hits, or whether it can fire into water.
+	// Is empty for a weapon that may aim at every category.
+	OnlyTargets []string `json:"onlyTargets"`
 }

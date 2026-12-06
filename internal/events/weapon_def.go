@@ -14,6 +14,9 @@ type WeaponDef struct {
 	// ExplosionSpeed is how fast the explosion spreads, in elmos per frame. A unit near the center takes its damage at
 	// once, one farther out up to MaxExplosionDelayFrames later.
 	ExplosionSpeed float64 `json:"explosionSpeed"`
+
+	// Range is the weapon's range in elmos.
+	Range float64 `json:"range"`
 }
 
 // MaxExplosionDelayFrames is the most frames an explosion's damage reaches a unit after the explosion: the engine

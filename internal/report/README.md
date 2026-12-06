@@ -6,7 +6,7 @@ Package `report` turns one replay into the coaching report that `replay report` 
 `NewReport` takes three inputs: the replay (`demo.Demo`, with its `TeamStatistics` history and trailer), its parsed
 start script (`tdf.Section`) and the events file of its playback (`events.File`, written by the analytics widget). From
 them it builds a `Report`: game metadata, a map grid, the teams, and for each player the economy, combat, loss
-locations, resurrections, opening build order, first finished units and builders. A person or an AI coach reads the
+locations, resurrections, opening build order, first finished units, builders and factories. A person or an AI coach reads the
 report as it is, so it holds totals and per-interval aggregates, not raw events. Times are game time, written as
 `m:ss`. Names follow the BAR UI: a report "player" is the engine's team, a report "team" is the engine's allyteam
 (`doc.go`).
@@ -24,15 +24,15 @@ Entry points:
   replay, then writes the indented JSON to `<replay>_report.json` next to it.
 - `[report.go:ValidateReportFile]` `ValidateReportFile(filePath string) error`: an error means the report is missing,
   unreadable or outdated (by `FormatVersion` or by the events format version), so it must be written again.
-- `[report.go:FormatVersion]` the report format version, currently `2`.
+- `[report.go:FormatVersion]` the report format version, currently `3`.
 
 Configuration:
 - `[config.go:Config]` has the fields `OpeningLength`, `OpeningIntervalLength`, `IntervalLength`,
-  `OpeningBuildOrderLength`, `IdleStretchLength` and `MapGridCellSize`. `[config.go:Config.Validate]` checks them.
+  `OpeningBuildOrderLength`, `IdleStretchLength`, `MapGridCellSize` and `EmptyStorageFraction`. `[config.go:Config.Validate]` checks them.
 - `[config.go:DefaultConfig]` is 10 min opening in 1 min intervals, then 5 min intervals; 5 min opening build order;
-  1 min idle stretches; 2048 elmo grid cells.
+  1 min idle stretches; 2048 elmo grid cells; empty storage below 10%.
 - `[option.go:Option]` and the `With*` setters `WithOpeningLength`, `WithOpeningIntervalLength`, `WithIntervalLength`,
-  `WithOpeningBuildOrderLength`, `WithIdleStretchLength` and `WithMapGridCellSize`.
+  `WithOpeningBuildOrderLength`, `WithIdleStretchLength`, `WithMapGridCellSize` and `WithEmptyStorageFraction`.
 
 Report types, which are also the JSON schema of `<replay>_report.json`:
 - `[report.go:Report]` has `FormatVersion`, `EventsFormatVersion`, `Metadata`, `MapGrid`, `Teams` and `Players`.
@@ -41,7 +41,11 @@ Report types, which are also the JSON schema of `<replay>_report.json`:
 - `[team.go:Team]` and `[player.go:Player]`, with `[player.go:AI]`.
 - `[economy.go:Economy]`, `EconomyInterval`, `Resources` and `Resource` (`Wasted` is the engine's excess).
 - `[metal_extractor.go:MetalExtractors]` counts `Tech1` and `Tech2`.
-- `[builder.go:Builder]`, `BuildCount`, `BuilderClasses` and `BuilderUse`.
+- `[stored.go:Stored]` and `StoredResource`: level, overflow, empty fraction and storage, per interval and for the
+  game.
+- `[value.go:Value]` and `UnitValue`: metal and count of the finished units held at each interval's end, by category.
+- `[builder.go:Builder]`, `BuildCount`, `BuilderClasses` and `BuilderUse`; `[factory.go:FactoryClasses]`.
+  `Player.Factories` is a `[]Builder` too.
 - `[combat.go:Combat]`, `CombatInterval`, `Casualties`, `UnitTypeCasualties`, `DeadUnits` and `Production`.
 - `[loss_location.go:LossLocationInterval]` and `CellLosses`.
 - `[map_grid.go:MapGrid]`, `Size` and `StartPosition`.
@@ -75,8 +79,8 @@ Input checks in `NewReport`, each of which returns an error:
 - an events file that fails `Validate`;
 - an events file of another map, game version or player count (`[report.go:validateEventsGame]`);
 - a builder in the opening build order whose unit def has no build speed (`[build_order.go]`);
-- a `techlevel` custom param that is not a number, on a metal extractor (`[metal_extractor.go:isTech2]`) or a builder
-  (`[builder.go:builderClassOf]`).
+- a `techlevel` custom param that is not a number, on a metal extractor (`[metal_extractor.go:isTech2]`), a builder
+  (`[builder.go:builderClassOf]`) or a factory (`[factory.go:factoryClassOf]`).
 
 IDs and ordering:
 - Player and team IDs are the engine's team and allyteam IDs. Start script sections are renumbered without gaps in the
@@ -109,7 +113,18 @@ Builders:
 - A builder is a mobile builder that is not a factory and cannot resurrect, so nano turrets are excluded. A unit def
   with the custom param `iscommander` is a commander; tech level 2 or more is tech 2 (`[builder.go:builderClassOf]`,
   `[metal_extractor.go:isTech2]`).
-- A builder is idle from `UnitIdle` until a `UnitCommand` with `CommandCount > 0` (`[builder.go:newBuilderActivities]`).
+- A builder is idle from `UnitIdle` or a `UnitCommand` with `CommandCount == 0` until a `UnitCommand` with
+  `CommandCount > 0` (`[builder.go:newBuilderActivities]`).
+- Factories (`IsFactory`) are followed by the same tracker with `factoryClassOf` and the same idle rule. Tiers by
+  `techlevel`: below 2 (or missing) `tech1`, below 3 `tech2`, else `tech3` (`[factory.go]`, `[metal_extractor.go:techLevel]`).
+
+Stored resources and value:
+- Level and storage come from the `TeamResources` readings, each standing for the time until the next one (or the
+  game's end, or the player's `TeamDied`, after which readings are left out). A reading counts in the interval its
+  frame is in. `OverflowFraction` comes from the statistics' excess per 15-s period, weighted by the period's overlap
+  with the interval (`[stored.go:storedIn]`). `Economy.Stored` is nil without at least 2 statistics entries.
+- Value is held at the end of each interval (after the changes of that frame); a unit counts in the first matching
+  category: economy (commander, builder, unitgroup `metal`/`energy`), army, defense, other (`[value.go:valueCategoryOf]`).
 
 Combat:
 - A loss is not counted when its metal came back: reclaimed by its own player or an ally, or a metal extractor that a
@@ -128,7 +143,8 @@ Map grid:
   is the top left corner. Positions off the map are clamped to the edge cell (`[map_grid.go:MapGrid.cell]`).
 
 Rounding:
-- `IdleFraction` and `BuilderUse` are rounded to 2 decimals.
+- `IdleFraction`, `BuilderUse` and the fractions of `StoredResource` are rounded to 2 decimals, its amounts to whole
+  units.
 - `DeadUnits` metal and energy are rounded to whole amounts, and `Production` to tenths.
 - `BuildRate` is rounded to 2 decimals.
 - `Resurrected` metal value and energy spent are rounded to whole amounts (`[resurrection.go:Resurrected.rounded]`).
