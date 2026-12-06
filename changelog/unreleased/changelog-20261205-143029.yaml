@@ -1,2 +1,0 @@
-description: |
-  Idle time of constructors and factories now also counts after their queue was cancelled.

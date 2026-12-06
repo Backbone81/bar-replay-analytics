@@ -1,3 +1,0 @@
-description: |
-  Events files are made again on the next playback, as they now hold more data. `replay aggregate` needs the replays
-  played back again, and existing coaching workspaces need the new `AGENTS.md` from `init`.

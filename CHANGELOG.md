@@ -5,6 +5,19 @@
 ## Unreleased
 
 
+## v0.3.0 (2026-12-06)
+
+- Extended the coaching instructions with details about how to compact the training log when several games have piled up.
+- The report shows how full each player kept their metal and energy storage, including time spent overflowing or close
+to empty.
+- The report shows the metal value of the army, defenses and economy each player held over the game.
+- The report shows how long factories stood idle, per factory and per tech level.
+- Idle time of constructors and factories now also counts after their queue was cancelled.
+- Events files are made again on the next playback, as they now hold more data. `replay aggregate` needs the replays
+played back again, and existing coaching workspaces need the new `AGENTS.md` from `init`.
+- New `replay map` command writes a picture of a replay's map with the report's grid, start positions, mex and geo
+spots, marked points, and where a player lost and killed units.
+
 ## v0.2.0 (2026-11-28)
 
 - Playbacks no longer fail after 10 minutes: long games with thousands of units take longer even at full speed. The
