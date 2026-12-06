@@ -5,7 +5,7 @@
 Package `cmd` holds the Cobra command tree of the `bar-replay-analytics` CLI. Each file defines one command and
 registers it in its `init()`. The command flags go into package-level variables. The commands themselves hold no
 analysis logic: they parse flags and arguments and pass the work to `internal/` packages (`demo`, `tdf`, `report`,
-`aggregate`, `replay/player`, `replay/player/widget`, `replay/downloader`, `barlive`, `coaching`, `utils`,
+`aggregate`, `smf`, `mapimage`, `replay/player`, `replay/player/widget`, `replay/downloader`, `barlive`, `coaching`, `utils`,
 `logger`).
 
 ## Interface
@@ -27,6 +27,7 @@ Command tree (`Use` strings and flags as defined in source):
 | `replay script <replay>` | `replay_script.go:replayScriptCmd` | `cobra.ExactArgs(1)` | none | `demo.ReadFile`, `tdf.Parse(replay.SetupScript)` then `writeJSON` |
 | `replay play <replay>...` | `replay_play.go:replayPlayCmd` | `cobra.MinimumNArgs(1)` | `--parallel` (0), `--engine-threads` (`replayplayer.DefaultConfig.WorkerThreadCount`), `--filter-map`, `--filter-player`, `--max-replays` (0) | `replayplayer.NewBatchPlayer(...).Run` |
 | `replay report <replay>...` | `replay_report.go:replayReportCmd` | `cobra.MinimumNArgs(1)` | `--opening-length`, `--opening-interval-length`, `--interval-length` (`report.DefaultConfig.*`), `--filter-map`, `--filter-player` | `utils.ResolveReplayPaths`, `utils.ReadReplayInfo`, `report.ValidateReportFile`, `report.WriteReport` |
+| `replay map <replay>` | `replay_map.go:replayMapCmd` | `cobra.ExactArgs(1)` | `--layers` (`grid`; `grid`, `spawns`, `losses`, `kills`, `mexes`, `geos`), `--player`, `--from` (`0:00`), `--to` (end), `--mark` (repeatable `x,z,label`), `--output` (`<replay name>_map_<layers>[_<from>-<to>].png`) | `utils.ResolveReplayPaths`, `report.ReadReport`, `report.Deaths`, `utils.MapArchivePath`, `smf.ReadMinimap`, `mapimage.Draw`, `mapimage.Legend`, `utils.WriteFile` |
 | `replay aggregate <replay>...` | `replay_aggregate.go:replayAggregateCmd` | `cobra.MinimumNArgs(1)` | `--output` (`aggregate.json`), `--build-order-depth`, `--build-order-min-share`, `--min-players` (`aggregate.DefaultConfig.*`), `--filter-map`, `--filter-player` | `aggregate.NewAggregator`, `aggregate.ReadReport`, `Aggregator.Add/Skip/Aggregate` |
 | `replay download-top` | `replay_download_top.go:replayDownloadTopCmd` | `cobra.NoArgs` | `--game-type` (`duel`), `--top` (10), `--days` (7), `--map`, `--dry-run` | `replaydownloader.New(...).Run` |
 
@@ -50,6 +51,9 @@ Unexported helpers that other files in the package share:
 - `inspect` and `script` take one file path. If the file does not exist, the name is looked up in `demos/`
   (`root.go:replayPath`). `play`, `report` and `aggregate` take files or folders. Relative paths are resolved against
   `demos/`, and a folder means the `.sdfz` files directly in it (`utils.ResolveReplayPaths`).
+- `map` resolves its one argument like `report` but needs exactly one `.sdfz`, checks every flag before reading
+  anything, uses the report's default config so the grid matches a report written with defaults, and fails when the
+  map archive is missing or its size differs from the events file's (`replay_map.go`).
 - With both `--filter-map` and `--filter-player` given, a replay must match both (`utils.Filter.Matches`).
 - `report` reads the header and start script of every replay (`utils.ReadReplayInfo`), even without a filter, so a
   replay file it cannot read fails the command before its report is checked. It skips a replay whose report is
@@ -73,6 +77,8 @@ Unexported helpers that other files in the package share:
   writes `<replay>_events.json` and `<replay>.log` next to each replay and uses temporary write dirs
   (`internal/replay/player`).
 - `replay report` writes or replaces `<replay>_report.json` next to each replay (`report.WriteReport`).
+- `replay map` writes or replaces one PNG (`--output`, default in the current directory) through `utils.WriteFile`,
+  logging when it replaces a file, and prints its absolute path and the legend to stdout (`replay_map.go`).
 - `replay aggregate` writes or replaces `--output` (default `aggregate.json` in the current directory) through
   `utils.WriteFile` (`replay_aggregate.go`).
 - `replay download-top` makes network calls to the BAR web services and writes `.sdfz` files plus `index.json` into

@@ -1,6 +1,8 @@
 package report_test
 
 import (
+	"strconv"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -47,6 +49,35 @@ var _ = Describe("MapGrid", func() {
 		Expect(result.MapGrid.Columns).To(Equal(82))
 		Expect(result.MapGrid.StartPositions[0].Cell).To(Equal("CD65"))
 		Expect(result.MapGrid.StartPositions[1].Cell).To(Equal("A82"))
+	})
+
+	It("starts each column and row at the edge from which Cell names it", func() {
+		for _, mapSize := range []report.Size{{X: 8192, Z: 8192}, {X: 10240, Z: 6144}, {X: 12288, Z: 3584}} {
+			eventsFile := newTestEventsFile()
+			eventsFile.Game.MapSizeX = mapSize.X
+			eventsFile.Game.MapSizeZ = mapSize.Z
+			result, err := report.NewReport(newTestDemo(), newTestSetupScript(), eventsFile)
+			Expect(err).NotTo(HaveOccurred())
+			grid := result.MapGrid
+			Expect(grid.ColumnEdge(0)).To(Equal(0))
+			Expect(grid.ColumnEdge(grid.Columns)).To(Equal(mapSize.X))
+			Expect(grid.RowEdge(grid.Rows)).To(Equal(mapSize.Z))
+
+			column := 0
+			for x := range mapSize.X {
+				for x >= grid.ColumnEdge(column+1) {
+					column++
+				}
+				Expect(grid.Cell(x, 0)).To(Equal(report.ColumnName(column) + "1"))
+			}
+			row := 0
+			for z := range mapSize.Z {
+				for z >= grid.RowEdge(row+1) {
+					row++
+				}
+				Expect(grid.Cell(0, z)).To(Equal("A" + strconv.Itoa(row+1)))
+			}
+		}
 	})
 
 	It("leaves out a player without start unit", func() {

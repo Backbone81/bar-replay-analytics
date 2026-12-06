@@ -31,7 +31,9 @@ too, so this contract lives here and not in `template/`.
   - It writes `events/<replay name>_events.json` into its own folder: `{"formatVersion", "events":[...], "game",
     "sides", "teams", "teamStats", "unitDefs", "weaponDefs", "end":{"frame","reason"}}`. The events are
     `unitCreated`, `unitFinished`, `unitDestroyed`, `unitGiven`, `unitIdle`, `unitCommand`, `unitCmdDone`,
-    `teamDied`, `gameOver` and `teamResources`; `internal/events` reads and validates them. `teamResources` is
+    `teamDied`, `gameOver` and `teamResources`; `internal/events` reads and validates them. `game` also holds `metalSpots` and `geoSpots`,
+    `{"x","z"}` of BAR's own spots (`WG.resource_spot_finder`'s `metalSpotsList`, `geoSpotsList`, rounded to whole
+    elmos, `getSpots`), left out when BAR has none to give. `teamResources` is
     `Spring.GetTeamResources` of a team (level and storage of metal and energy), read in `GameFrame` at the first frame
     and whenever the team's statistics count (`Spring.GetTeamStatsHistory(teamID)`) grew, i.e. right after each new
     statistics entry (`readTeamResources`). Unit defs also carry storage, sight, radar, sonar and jammer ranges, speed,

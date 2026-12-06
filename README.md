@@ -71,6 +71,7 @@ explains its options with `--help`.
 bar-replay-analytics replay play <replay>...         # play back, several at a time: <replay>_events.json
 bar-replay-analytics replay report <replay>...       # the reports (need the playback): <replay>_report.json
 bar-replay-analytics replay aggregate <replay>...    # statistics of the winners of many reports: aggregate.json
+bar-replay-analytics replay map <replay> ...         # a picture of the map: <replay>_map_*.png
 bar-replay-analytics replay script <replay>          # map, players, AIs and game options, no playback needed
 bar-replay-analytics replay inspect <replay>         # everything the replay file holds
 

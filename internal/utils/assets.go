@@ -90,6 +90,26 @@ func Maps(dataDir string) ([]string, error) {
 	return result, nil
 }
 
+// MapArchivePath returns the path of the map archive (.sd7, .sdz) of the map mapName in the data dir dataDir (see
+// MapsDir): the one whose file name, lower-cased and without extension, normalizes to NormalizeMapName(mapName), the
+// match Maps makes. Of several matches the first in sorted order. No match returns an error wrapping fs.ErrNotExist.
+func MapArchivePath(dataDir string, mapName string) (string, error) {
+	entries, err := os.ReadDir(MapsDir(dataDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	want := NormalizeMapName(mapName)
+	for _, entry := range entries { // os.ReadDir sorts by file name.
+		fileName := strings.ToLower(entry.Name())
+		extension := filepath.Ext(fileName)
+		if !entry.IsDir() && slices.Contains([]string{".sd7", ".sdz"}, extension) &&
+			NormalizeMapName(strings.TrimSuffix(fileName, extension)) == want {
+			return filepath.Join(MapsDir(dataDir), entry.Name()), nil
+		}
+	}
+	return "", fmt.Errorf("map %q in %s: %w", mapName, MapsDir(dataDir), fs.ErrNotExist)
+}
+
 // Games returns the sorted names of the games in the rapid repos of the data dir dataDir (see RapidDir) whose package
 // is there. A rapid repo's versions.gz lists every version of the game, also those never downloaded; a downloaded one
 // has its package file in packages/ (see PackagesDir).

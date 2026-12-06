@@ -76,7 +76,7 @@ func newMapGrid(eventsFile *events.File, numPlayers int, config Config) MapGrid 
 		if started[created.UnitTeam] == nil {
 			started[created.UnitTeam] = &StartPosition{
 				PlayerID: created.UnitTeam,
-				Cell:     grid.cell(created.X, created.Z),
+				Cell:     grid.Cell(created.X, created.Z),
 				X:        created.X,
 				Z:        created.Z,
 			}
@@ -95,17 +95,34 @@ func cellCount(length int, cellSize int) int {
 	return max(1, (length+cellSize-1)/cellSize)
 }
 
-// cell returns the name of the cell of the position x, z in elmos, like "C2". A position off the map is in the cell at
+// Cell returns the name of the cell of the position x, z in elmos, like "C2". A position off the map is in the cell at
 // the edge nearest to it.
-func (g MapGrid) cell(x int, z int) string {
+func (g MapGrid) Cell(x int, z int) string {
 	column := min(max(0, x*g.Columns/g.MapSize.X), g.Columns-1)
 	row := min(max(0, z*g.Rows/g.MapSize.Z), g.Rows-1)
-	return columnName(column) + strconv.Itoa(row+1)
+	return ColumnName(column) + strconv.Itoa(row+1)
 }
 
-// columnName returns the name of the column with index i, counted from 0, as spreadsheets name them: A to Z, then AA,
+// ColumnEdge returns the x in elmos where the column with index i, counted from 0, starts: the smallest x that Cell
+// puts into column i, by the same formula. ColumnEdge(Columns) is MapSize.X. The edges are not multiples of CellSize,
+// which is rounded down.
+func (g MapGrid) ColumnEdge(i int) int {
+	return cellEdge(i, g.MapSize.X, g.Columns)
+}
+
+// RowEdge returns the z in elmos where the row with index i, counted from 0, starts, like ColumnEdge.
+func (g MapGrid) RowEdge(i int) int {
+	return cellEdge(i, g.MapSize.Z, g.Rows)
+}
+
+// cellEdge returns the smallest position p with p*count/length >= i: ceil(i*length/count) in integers.
+func cellEdge(i int, length int, count int) int {
+	return (i*length + count - 1) / count
+}
+
+// ColumnName returns the name of the column with index i, counted from 0, as spreadsheets name them: A to Z, then AA,
 // AB, and so on.
-func columnName(i int) string {
+func ColumnName(i int) string {
 	name := ""
 	for i++; i > 0; i = (i - 1) / 26 {
 		name = string(rune('A'+(i-1)%26)) + name

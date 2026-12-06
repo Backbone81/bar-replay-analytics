@@ -14,7 +14,8 @@ and games, resolving and filtering replays, reading a replay's summary (via `../
   `AnalyticsWidgetEventsDir`, `WidgetHandlerConfigFilePath` (`LuaUI/Config/BYAR.lua`), `LauncherLogsDir`, `CacheDir`,
   `SpringsettingsCfgFilePath`; next to a replay: `DemoEventsFilePath` (`_events.json`), `DemoReportFilePath`
   (`_report.json`), `DemoLogFilePath` (`.log`).
-- Assets [assets.go]: `ValidateEngineVersion`, `EngineVersions(dataDir)`, `Maps(dataDir)`, `Games(dataDir)`,
+- Assets [assets.go]: `ValidateEngineVersion`, `EngineVersions(dataDir)`, `Maps(dataDir)`, `MapArchivePath(dataDir, mapName)`,
+  `Games(dataDir)`,
   `NormalizeMapName`.
 - Replays: `ResolveReplayPaths(dataDir, paths)` [replays.go]; `ReplayInfo`, `ReadReplayInfo(filePath)`,
   `GetPlayerNames(game *tdf.Section)` [replay_info.go]; `Filter{MapNames, PlayerNames}` with `Matches`

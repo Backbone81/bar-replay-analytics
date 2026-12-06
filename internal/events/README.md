@@ -22,7 +22,8 @@ end: `game`, `sides`, `teams`, `teamStats`, `unitDefs`, `weaponDefs` and `end`. 
   `UnitCmdDone` [command.go]; `TeamDied` [team_died.go]; `GameOver` [game_over.go]; `TeamResources` (level and
   storage of metal and energy, read right after each statistics entry of the team; the storage still counts a dead
   unit until the engine deletes it) [team_resources.go].
-- Once-written data: `Game` and `Game.AverageWindOrFallback` [game.go], `Side` [side.go], `Team` [team.go],
+- Once-written data: `Game` (with `MetalSpots` and `GeoSpots`, BAR's own spots from `WG.resource_spot_finder` as
+  `Position`s [common.go], empty when BAR had none) and `Game.AverageWindOrFallback` [game.go], `Side` [side.go], `Team` [team.go],
   `TeamStats` [team_stats.go], `UnitDef` (with `MetalStorage`, `EnergyStorage`, `SightDistance`,
   `AirSightDistance`, `RadarDistance`, `SonarDistance`, `RadarDistanceJam`, `Speed`, `Health` and `Weapons`) and
   `UnitWeapon` (`WeaponDef`, `OnlyTargets`: the category names the weapon may aim at, empty for unrestricted)

@@ -13,15 +13,24 @@ report as it is, so it holds totals and per-interval aggregates, not raw events.
 
 Callers: `cmd/bar-replay-analytics/cmd/replay_report.go` (`WriteReport`, `ValidateReportFile`, `DefaultConfig` for
 the flag defaults and `WithOpeningLength`, `WithOpeningIntervalLength`, `WithIntervalLength`) and
-`internal/aggregate` (reads the `Report` types back from JSON and compares `FormatVersion`).
+`internal/aggregate` (reads the `Report` types back from JSON and compares `FormatVersion`) and
+`cmd/bar-replay-analytics/cmd/replay_map.go` (`ReadReport`, `Deaths`, `Window`, `MapGrid.Cell`, `ColumnEdge`, `RowEdge`,
+`ColumnName`, `ParseDuration`).
 
 ## Interface
 
 Entry points:
 - `[report.go:NewReport]` `NewReport(replay *demo.Demo, setupScript *tdf.Section, eventsFile *events.File, options ...Option) (*Report, error)`.
   It starts from `DefaultConfig` and applies the options.
-- `[report.go:WriteReport]` `WriteReport(filePath string, options ...Option) error` reads `<replay>_events.json` and the
-  replay, then writes the indented JSON to `<replay>_report.json` next to it.
+- `[report.go:ReadReport]` `ReadReport(filePath string, options ...Option) (*Report, *events.File, error)` reads
+  `<replay>_events.json` (refusing a format below the widget's) and the replay and returns the report with the events
+  file, writing nothing.
+- `[report.go:WriteReport]` `WriteReport(filePath string, options ...Option) error` calls `ReadReport`, then writes the
+  indented JSON to `<replay>_report.json` next to the replay.
+- `[death.go:Deaths]` `Deaths(eventsFile, players, playerID, window, endFrame) []Death`: the kills and losses of one
+  player as `Combat` counts them, each with frame, metal and the position the unit died at (a kill: where the victim
+  died), inside a `[death.go:Window]` (`From`, `To`; zero `To` is the end of the game) with the interval rule of
+  `[interval.go:frameSpan.holds]`.
 - `[report.go:ValidateReportFile]` `ValidateReportFile(filePath string) error`: an error means the report is missing,
   unreadable or outdated (by `FormatVersion` or by the events format version), so it must be written again.
 - `[report.go:FormatVersion]` the report format version, currently `3`.
@@ -48,7 +57,9 @@ Report types, which are also the JSON schema of `<replay>_report.json`:
   `Player.Factories` is a `[]Builder` too.
 - `[combat.go:Combat]`, `CombatInterval`, `Casualties`, `UnitTypeCasualties`, `DeadUnits` and `Production`.
 - `[loss_location.go:LossLocationInterval]` and `CellLosses`.
-- `[map_grid.go:MapGrid]`, `Size` and `StartPosition`.
+- `[map_grid.go:MapGrid]`, `Size` and `StartPosition`; `MapGrid.Cell(x, z)`, `MapGrid.ColumnEdge(i)`,
+  `MapGrid.RowEdge(i)` (the elmo a column or row starts at, from the same formula as `Cell`, not multiples of
+  `CellSize`) and `ColumnName(i)`.
 - `[resurrection.go:Resurrection]`, `ResurrectionInterval` and `Resurrected`.
 - `[build_order.go:BuildOrderEntry]` and `[first_finished.go:FirstFinishedEntry]`.
 
@@ -140,7 +151,7 @@ Combat:
 
 Map grid:
 - Cells are at most `MapGridCellSize` per side. Columns are named A, B, ... along x and rows 1, 2, ... along z, so A1
-  is the top left corner. Positions off the map are clamped to the edge cell (`[map_grid.go:MapGrid.cell]`).
+  is the top left corner. Positions off the map are clamped to the edge cell (`[map_grid.go:MapGrid.Cell]`).
 
 Rounding:
 - `IdleFraction`, `BuilderUse` and the fractions of `StoredResource` are rounded to 2 decimals, its amounts to whole

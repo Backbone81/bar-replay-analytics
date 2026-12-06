@@ -140,7 +140,7 @@ type casualty struct {
 	// isBuilding is true if the unit lost is a building (see isBuilding).
 	isBuilding bool
 
-	// x and z are the position the unit lost died at, in elmos.
+	// x and z are the position the unit died at, in elmos, for kills and losses.
 	x, z int
 }
 
@@ -232,6 +232,8 @@ func (t *combatTracker) addDeath(frame int, destroyed *events.UnitDestroyed) {
 	if attacker >= 0 && !isAllied {
 		kill := worth
 		kill.isKill = true
+		kill.x = destroyed.X
+		kill.z = destroyed.Z
 		if destroyed.AttackerDefID != nil {
 			kill.name = t.unitDefs[*destroyed.AttackerDefID].TranslatedHumanName
 		}

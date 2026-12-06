@@ -27,7 +27,8 @@ end
 -- written once at the end: teamStats is Spring.GetTeamStatsHistory (every 15 s), unitDefs only those the events
 -- refer to, weaponDefs only those the events and unit defs refer to. "end" is written whenever logging stops; its
 -- reason is "gameover" only if the game ended. A file without it is incomplete: the engine crashed or was stopped.
--- "formatVersion" is FORMAT_VERSION.
+-- "game" holds BAR's mex and geo spots (WG.resource_spot_finder) as "metalSpots" and "geoSpots", lists of {"x","z"},
+-- left out when BAR has none to give. "formatVersion" is FORMAT_VERSION.
 --
 -- To play at full speed it switches to full view, raises the speed limit (the start position phase otherwise plays
 -- in real time), skips to the end once the game runs, and quits the engine at game over, when the replay stalls or
@@ -261,7 +262,22 @@ local function getAverageWind()
 	return averageWind
 end
 
+-- The positions of the spots in list, an entry of BAR's resource spot finder, rounded to whole elmos; nil if list is not
+-- a table (metalSpotsList is false on metal maps).
+local function getSpots(list)
+	if type(list) ~= "table" then
+		return nil
+	end
+	local spots = {}
+	for i, spot in ipairs(list) do
+		spots[i] = { x = mathFloor(spot.x + 0.5), z = mathFloor(spot.z + 0.5) }
+	end
+	return spots
+end
+
 local function getGame()
+	-- BAR's own spots (common/upgets/api_resource_spot_finder.lua), as the player sees them; nil before BAR had it.
+	local spotFinder = type(WG.resource_spot_finder) == "table" and WG.resource_spot_finder or {}
 	return {
 		mapName = Game.mapName,
 		mapSizeX = Game.mapSizeX,
@@ -273,6 +289,8 @@ local function getGame()
 		windMax = Game.windMax,
 		averageWind = getAverageWind(),
 		tidal = Game.tidal,
+		metalSpots = getSpots(spotFinder.metalSpotsList),
+		geoSpots = getSpots(spotFinder.geoSpotsList),
 	}
 end
 

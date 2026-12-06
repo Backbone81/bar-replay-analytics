@@ -34,6 +34,15 @@ type Game struct {
 
 	// Tidal is the map's tidal strength: the energy per second of a tidal generator with UnitDef.TidalGenerator 1.
 	Tidal float64 `json:"tidal"`
+
+	// MetalSpots provides the map's metal extractor spots as BAR finds them (metalSpotsList of WG.resource_spot_finder,
+	// common/upgets/api_resource_spot_finder.lua), rounded to whole elmos. Is empty if BAR had none to give: before it
+	// had the spot finder, or on a metal map.
+	MetalSpots []Position `json:"metalSpots,omitempty"`
+
+	// GeoSpots provides the map's geothermal vents as BAR finds them (geoSpotsList of WG.resource_spot_finder), like
+	// MetalSpots.
+	GeoSpots []Position `json:"geoSpots,omitempty"`
 }
 
 // AverageWindOrFallback returns AverageWind, or if it is 0 the fallback of BAR's getAverageWind for wind ranges it has

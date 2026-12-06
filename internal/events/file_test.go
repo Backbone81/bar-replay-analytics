@@ -293,6 +293,8 @@ func testdataFile() *events.File {
 			GameName:    "Beyond All Reason",
 			GameVersion: "test-31720-0f97aa5",
 			MaxUnits:    32000,
+			MetalSpots:  []events.Position{{X: 1720, Z: 6440}, {X: 6520, Z: 1784}},
+			GeoSpots:    []events.Position{{X: 4096, Z: 4096}},
 		},
 		Sides: []events.Side{
 			{SideName: "armada", CaseName: "Armada", StartUnit: "armcom"},

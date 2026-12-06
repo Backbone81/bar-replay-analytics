@@ -1,0 +1,3 @@
+description: |
+  New `replay map` command writes a picture of a replay's map with the report's grid, start positions, mex and geo
+  spots, marked points, and where a player lost and killed units.

@@ -83,6 +83,34 @@ BAR saves every game as a `.sdfz` file in `demos/` of the data directory. Comman
    engine's attacker, see "Know the limits of the data") and command. Query it for what the report does not show, e.g.
    where within a cell of the map grid units died. The file is several megabytes:
    never read it whole, query it with a short script (or `jq`) that prints only the aggregated result.
+6. **Show the map when a place matters.** `replay map <replay>` writes a picture of the map (see "Showing places on
+   the map"). Offer it whenever the player can't place a cell or a position.
+
+## Showing places on the map
+
+The player can't see the grid or elmo coordinates in the game, so "you lost your army in C3" helps only with a
+picture. `replay map <replay> --layers ...` writes one PNG of the replay's map into the current folder, and prints its
+path and a legend with the numbers it shows, so you don't have to read them off the image. Look at the PNG yourself
+before you hand it over, and give the player the path. Name only the layers that answer the question:
+
+- `grid`: the report's cells, with column letters and row numbers in the margin. **Always include it**; naming
+  `--layers` replaces the default, which is `grid` alone.
+- `spawns`: where each player started, coloured by team and labelled with the name.
+- `losses` and `kills`: where the units of `--player` died (red), and where the units it killed died (blue): a kill is
+  drawn where the victim died, not where the killer stood. Each death is a dot sized by its metal. The kills and
+  losses are the report's. Limit them with `--from 15:00 --to 20:00`, pasted from a report interval: the window follows
+  the interval rule (a death exactly at `--to` counts, one exactly at `--from` does not), so the picture shows the
+  same deaths as that interval's `lossLocations`. Colours are scaled to the picture's own peak, which the legend
+  gives: don't compare two pictures by colour, compare the metal in their legends.
+- `mexes` and `geos`: the metal extractor spots and geothermal vents as BAR finds them, the ones the player sees in the
+  game. An events file played back before they were recorded has none; play the replay back again.
+- `--mark x,z,label` (repeatable, elmos, x left to right, z top to bottom) marks a point of your own: a base, a choke
+  point, or the start positions you clustered from many leaderboard replays (the command reads one replay; do the
+  analysis across replays yourself and pass the result as marks). A label is printable ASCII, at most 32 characters,
+  and must not look like a cell name.
+
+The map must be in the data directory (`replay play` downloads it). A map that replaces its minimap in its
+`mapinfo.lua` shows the minimap stored in its map file, which can look different from the game's.
 
 ## What the report holds
 

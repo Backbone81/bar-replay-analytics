@@ -41,12 +41,12 @@ func newLossLocations(casualties combatHistory, grid MapGrid, spans []frameSpan)
 	for i, span := range spans {
 		cells := make(map[string]*CellLosses)
 		isLast := i == len(spans)-1
-		for ; next < len(casualties) && (isLast || casualties[next].frame <= span.end); next++ {
+		for ; next < len(casualties) && span.holds(casualties[next].frame, i == 0, isLast); next++ {
 			c := casualties[next]
 			if c.isKill {
 				continue
 			}
-			name := grid.cell(c.x, c.z)
+			name := grid.Cell(c.x, c.z)
 			cell, ok := cells[name]
 			if !ok {
 				cell = &CellLosses{Cell: name}

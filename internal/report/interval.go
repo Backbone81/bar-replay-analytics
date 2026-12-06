@@ -101,6 +101,13 @@ func (s frameSpan) interval() Interval {
 	return frameInterval(int32(s.start), int32(s.end))
 }
 
+// holds returns true if a death or other event at frame counts in the span: after its start and up to its end, from
+// frame 0 if it is the first span (isFirst), and with every later frame if it is the last (isLast). This is the rule
+// of every interval of the report.
+func (s frameSpan) holds(frame int, isFirst bool, isLast bool) bool {
+	return (isFirst || s.start < frame) && (isLast || frame <= s.end)
+}
+
 // overlap returns the number of frames s and other have in common.
 func (s frameSpan) overlap(other frameSpan) int {
 	return max(0, min(s.end, other.end)-max(s.start, other.start))

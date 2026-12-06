@@ -1,6 +1,7 @@
 package utils_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -123,6 +124,26 @@ var _ = Describe("Assets", func() {
 			Expect(os.MkdirAll(filepath.Join(utils.MapsDir(dataDir), testMapFileName), 0o750)).To(Succeed())
 
 			Expect(utils.Maps(dataDir)).To(BeEmpty())
+		})
+	})
+
+	Context("MapArchivePath", func() {
+		It("finds the archive of a map by its normalized name", func() {
+			dataDir := newDataDir()
+			addMapFile(dataDir, "argent_strata_1.0.sd7")
+			addMapFile(dataDir, "argent_strata_1.1.txt")
+			addMapFile(dataDir, "Argent_Strata_1.1.SDZ")
+
+			Expect(utils.MapArchivePath(dataDir, testMapName)).To(
+				Equal(filepath.Join(utils.MapsDir(dataDir), "Argent_Strata_1.1.SDZ")))
+		})
+
+		It("fails with fs.ErrNotExist when the map is missing", func() {
+			dataDir := newDataDir()
+			addMapFile(dataDir, "argent_strata_1.1.txt")
+
+			_, err := utils.MapArchivePath(dataDir, testMapName)
+			Expect(err).To(MatchError(fs.ErrNotExist))
 		})
 	})
 

@@ -169,28 +169,28 @@ func validateEventsGame(eventsFile *events.File, metadata Metadata, numPlayers i
 	return nil
 }
 
-// WriteReport prepares the report of the replay filePath (see NewReport) from the replay and the events file of its
-// playback next to it, configured by DefaultConfig changed by options, and writes it as indented JSON to
-// <replay name>_report.json next to the replay, replacing an existing one. Returns an error if the events file is
-// missing, invalid or older than the embedded widget's format version, or if NewReport fails.
-func WriteReport(filePath string, options ...Option) error {
+// ReadReport prepares the report of the replay filePath (see NewReport) from the replay and the events file of its
+// playback next to it, configured by DefaultConfig changed by options, and returns it with the events file. Returns an
+// error if the events file is missing, invalid or older than the embedded widget's format version, or if NewReport
+// fails.
+func ReadReport(filePath string, options ...Option) (*Report, *events.File, error) {
 	eventsFile, err := events.ReadFile(utils.DemoEventsFilePath(filePath))
 	if err != nil {
-		return fmt.Errorf("events file of the replay's playback: %w", err)
+		return nil, nil, fmt.Errorf("events file of the replay's playback: %w", err)
 	}
 	if eventsFile.FormatVersion < widget.FormatVersion {
-		return fmt.Errorf("the events file has format version %d, the widget writes %d: play the replay back again",
-			eventsFile.FormatVersion, widget.FormatVersion)
+		return nil, nil, fmt.Errorf("the events file has format version %d, the widget writes %d: play the replay "+
+			"back again", eventsFile.FormatVersion, widget.FormatVersion)
 	}
 
 	replay, err := demo.ReadFile(filePath, demo.ReadUntilEnd)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	setupScript, err := tdf.Parse(replay.SetupScript)
 	if err != nil {
-		return fmt.Errorf("setup script: %w", err)
+		return nil, nil, fmt.Errorf("setup script: %w", err)
 	}
 
 	report, err := NewReport(
@@ -199,6 +199,16 @@ func WriteReport(filePath string, options ...Option) error {
 		eventsFile,
 		options...,
 	)
+	if err != nil {
+		return nil, nil, err
+	}
+	return report, eventsFile, nil
+}
+
+// WriteReport prepares the report of the replay filePath with ReadReport and writes it as indented JSON to
+// <replay name>_report.json next to the replay, replacing an existing one. Returns an error if ReadReport fails.
+func WriteReport(filePath string, options ...Option) error {
+	report, _, err := ReadReport(filePath, options...)
 	if err != nil {
 		return err
 	}
