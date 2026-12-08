@@ -11,5 +11,6 @@ It also sets up a coaching workspace.
 - `bar-replay-analytics`: [`./bar-replay-analytics/README.md`](./bar-replay-analytics/README.md). The `main`
   package, which only calls `cmd.Execute()`.
   - `bar-replay-analytics/cmd`: [`./bar-replay-analytics/cmd/README.md`](./bar-replay-analytics/cmd/README.md). The
-    Cobra command tree (`init`, `install-widget`, `replay inspect|script|play|report|aggregate|download-top`). It
+    Cobra command tree (`init`, `install-widget`, `replay inspect|script|play|report|aggregate|download-top`, and the
+    hidden, experimental `mapgen`). It
     passes all work to `internal/` packages.

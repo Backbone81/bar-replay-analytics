@@ -80,6 +80,21 @@ func writeTempFileFrom(filePath string, reader io.Reader, perm os.FileMode) (tem
 	return tempFile.Name(), nil
 }
 
+// CreateFile creates filePath with data and the permissions perm. It never overwrites: if the file exists, it returns
+// an error wrapping fs.ErrExist. If writing fails, it removes the partial file. Unlike WriteFile it is not atomic: a
+// reader can see the file while it is written.
+func CreateFile(filePath string, data []byte, perm os.FileMode) error {
+	file, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm) //nolint:gosec // Chosen by the caller.
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	if err = errors.Join(err, file.Close()); err != nil {
+		return fmt.Errorf("writing file %q: %w", filePath, errors.Join(err, os.Remove(filePath)))
+	}
+	return nil
+}
+
 // CopyFile copies the file sourceFilePath to destinationFilePath, readable by everyone, replacing it. It goes through
 // WriteFileFrom, so destinationFilePath is never incomplete.
 func CopyFile(sourceFilePath string, destinationFilePath string) (err error) {

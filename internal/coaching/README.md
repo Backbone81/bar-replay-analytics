@@ -21,7 +21,7 @@ leaderboard, as reference data to compare a player with. The template is embedde
 - Everything under `template/` is shipped. `//go:embed all:template` includes dotfiles such as `work/.keep`
   [embed.go:templateFiles]. Don't put files there that are not meant for users' coaching workspaces.
 - `init` never overwrites: `utils.WriteTemplate` fails if a file already exists
-  (`internal/utils/write_template.go:writeTemplateFile`). Existing workspaces therefore need a changed `AGENTS.md`
+  (`internal/utils/files.go:CreateFile`). Existing workspaces therefore need a changed `AGENTS.md`
   copied in by hand.
 - Every change to what `bar-replay-analytics` does or writes (events file, report, commands, flags) must also update
   `template/AGENTS.md` in the same change. The coach learns the meaning of the fields only from that file.

@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -28,24 +27,9 @@ func WriteTemplate(log *slog.Logger, fsys fs.FS, dir string) error {
 		}
 
 		log.Info("Creating file", "path", filePath)
-		if err := writeTemplateFile(filePath, content); err != nil {
+		if err := CreateFile(filePath, content, 0o644); err != nil {
 			return err
 		}
 		return nil
 	})
-}
-
-// writeTemplateFile creates filePath with content. It returns an error if the file already exists.
-func writeTemplateFile(filePath string, content []byte) error {
-	//nolint:gosec // The caller chooses the folder; the names come from the embedded files.
-	file, err := os.OpenFile(filePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	defer file.Close() //nolint:errcheck
-
-	if _, err := file.Write(content); err != nil {
-		return fmt.Errorf("writing file %q: %w", filePath, err)
-	}
-	return nil
 }

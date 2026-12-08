@@ -2,6 +2,7 @@ package utils_test
 
 import (
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,18 @@ var _ = Describe("Files", func() {
 
 			Expect(os.ReadFile(filepath.Join(dir, "file"))).To(Equal([]byte("new")))
 			Expect(fileNames(dir)).To(ConsistOf("file"))
+		})
+	})
+
+	Context("CreateFile", func() {
+		It("creates the file once and leaves it unchanged the second time", func() {
+			filePath := filepath.Join(GinkgoT().TempDir(), "file")
+
+			Expect(utils.CreateFile(filePath, []byte("first"), 0o644)).To(Succeed())
+			err := utils.CreateFile(filePath, []byte("second"), 0o644)
+
+			Expect(err).To(MatchError(fs.ErrExist))
+			Expect(os.ReadFile(filePath)).To(Equal([]byte("first")))
 		})
 	})
 

@@ -6,9 +6,9 @@ import (
 	"image/color"
 )
 
-// decodeDXT1 decodes data, DXT1 (BC1) compressed, into an image of width × height pixels, both multiples of 4: blocks
+// DecodeDXT1 decodes data, DXT1 (BC1) compressed, into an image of width × height pixels, both multiples of 4: blocks
 // of 4×4 pixels, row by row, each 8 bytes. data must hold width*height/2 bytes.
-func decodeDXT1(data []byte, width int, height int) *image.RGBA {
+func DecodeDXT1(data []byte, width int, height int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	block := 0
 	for by := 0; by < height; by += 4 {

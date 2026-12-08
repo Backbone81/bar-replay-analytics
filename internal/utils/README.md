@@ -50,7 +50,9 @@ and games, resolving and filtering replays, reading a replay's summary (via `../
 - `Extract7z` rejects entries leaving the destination and anything but folders and regular files, and replaces the
   destination only once everything is unpacked [extract_7z.go].
 - `WriteTemplate` never overwrites: it stops at the first existing file with an error wrapping `fs.ErrExist`
-  [write_template.go:writeTemplateFile].
+  [files.go:CreateFile].
+- `CreateFile` never overwrites (exclusive create, an error wrapping `fs.ErrExist`) and removes the partial file if
+  writing fails. Unlike `WriteFile` it is not atomic: a reader can see the file while it is written [files.go].
 - `RelativePath` returns the target unchanged if it lies outside the base [relative_path.go:RelativePath].
 - `MemoryAvailable` returns 0 when it cannot read the value [memory_linux.go, memory_windows.go].
 

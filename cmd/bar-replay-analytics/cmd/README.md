@@ -5,7 +5,7 @@
 Package `cmd` holds the Cobra command tree of the `bar-replay-analytics` CLI. Each file defines one command and
 registers it in its `init()`. The command flags go into package-level variables. The commands themselves hold no
 analysis logic: they parse flags and arguments and pass the work to `internal/` packages (`demo`, `tdf`, `report`,
-`aggregate`, `smf`, `mapimage`, `replay/player`, `replay/player/widget`, `replay/downloader`, `barlive`, `coaching`, `utils`,
+`aggregate`, `smf`, `mapimage`, `mapgen`, `replay/player`, `replay/player/widget`, `replay/downloader`, `barlive`, `coaching`, `utils`,
 `logger`).
 
 ## Interface
@@ -29,6 +29,7 @@ Command tree (`Use` strings and flags as defined in source):
 | `replay report <replay>...` | `replay_report.go:replayReportCmd` | `cobra.MinimumNArgs(1)` | `--opening-length`, `--opening-interval-length`, `--interval-length` (`report.DefaultConfig.*`), `--filter-map`, `--filter-player` | `utils.ResolveReplayPaths`, `utils.ReadReplayInfo`, `report.ValidateReportFile`, `report.WriteReport` |
 | `replay map <replay>` | `replay_map.go:replayMapCmd` | `cobra.ExactArgs(1)` | `--layers` (`grid`; `grid`, `spawns`, `losses`, `kills`, `mexes`, `geos`), `--player`, `--from` (`0:00`), `--to` (end), `--mark` (repeatable `x,z,label`), `--output` (`<replay name>_map_<layers>[_<from>-<to>].png`) | `utils.ResolveReplayPaths`, `report.ReadReport`, `report.Deaths`, `utils.MapArchivePath`, `smf.ReadMinimap`, `mapimage.Draw`, `mapimage.Legend`, `utils.WriteFile` |
 | `replay aggregate <replay>...` | `replay_aggregate.go:replayAggregateCmd` | `cobra.MinimumNArgs(1)` | `--output` (`aggregate.json`), `--build-order-depth`, `--build-order-min-share`, `--min-players` (`aggregate.DefaultConfig.*`), `--filter-map`, `--filter-player` | `aggregate.NewAggregator`, `aggregate.ReadReport`, `Aggregator.Add/Skip/Aggregate` |
+| `mapgen` (hidden, experimental) | `mapgen.go:mapgenCmd` | `cobra.NoArgs` | `--size` (`10x10`), `--min-height` (-100), `--max-height` (300), `--water` (0.15), `--steepness` (0.5), `--symmetry` (`point`), `--erosion` (`none`), `--seed` (random), `--install` | `mapgen.ParseSize`, `Params.Validate`, `mapgen.Generate`, `utils.MapsDir`, `utils.CreateFile` |
 | `replay download-top` | `replay_download_top.go:replayDownloadTopCmd` | `cobra.NoArgs` | `--game-type` (`duel`), `--top` (10), `--days` (7), `--map`, `--dry-run` | `replaydownloader.New(...).Run` |
 
 Unexported helpers that other files in the package share:
@@ -44,8 +45,9 @@ Unexported helpers that other files in the package share:
 ## Invariants
 
 - The BAR data dir is autodetected only when `--bar-data-dir` is empty and the command has the `needsBarDataDir`
-  annotation (`root.go:rootCmd.PersistentPreRunE`). Every command except `init` and the `replay` group sets that
-  annotation.
+  annotation (`root.go:rootCmd.PersistentPreRunE`). Every command except `init`, `mapgen` and the `replay` group sets
+  that annotation. `mapgen` looks the data dir up itself, and only with `--install` (`mapgen.go:mapgenDir`), since an
+  annotation cannot depend on a flag.
 - `init` and `install-widget` never overwrite a file. They stop with an error at the first file that exists
   (`utils.WriteTemplate`, as stated in `init.go:initCmd.Long` and `install_widget.go:installWidgetCmd.Long`).
 - `inspect` and `script` take one file path. If the file does not exist, the name is looked up in `demos/`
@@ -65,7 +67,8 @@ Unexported helpers that other files in the package share:
   them (`root.go:Execute`).
 - `SilenceUsage: true` (`root.go:rootCmd`): errors do not print the usage text.
 - Any change to what these commands do or write must also update `internal/coaching/template/AGENTS.md`. This is a
-  repo owner rule, not something the code enforces.
+  repo owner rule, not something the code enforces. The one exception: hidden experimental commands that the coach
+  does not use (`mapgen`).
 
 ## Side Effects
 
@@ -84,6 +87,9 @@ Unexported helpers that other files in the package share:
 - `replay download-top` makes network calls to the BAR web services and writes `.sdfz` files plus `index.json` into
   `demos/leaderboard/`. Each download goes to a `.part-<random>` file first (`replay_download_top.go`,
   `internal/replay/downloader`).
+- `mapgen` creates one `<name>.sdz` in the current directory, or with `--install` in the data dir's `maps/` (created
+  if missing), through `utils.CreateFile`: it never overwrites, and checks before generating that the file does not
+  exist (`mapgen.go`).
 - `inspect` and `script` print JSON to stdout. All commands log to stderr (`root.go:log`).
 - `Execute` installs a signal handler for `os.Interrupt` and `SIGTERM` (`signal.NotifyContext`).
 
